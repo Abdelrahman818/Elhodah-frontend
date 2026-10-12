@@ -2,9 +2,8 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
-import { ShoppingCart, Heart, Loader2 } from "lucide-react";
+import { ShoppingCart, Loader2 } from "lucide-react";
 import { useMain } from "@/context/MainContext";
-import { useUser } from "@/context/UserContext";
 import { endPoints } from "@/config";
 import { toast } from "react-hot-toast";
 import { fetchDemoProduct, getDemoImageSrc, isDemoMode } from "@/lib/demoMode";
@@ -17,10 +16,7 @@ export default function ItemPage() {
   const [loading, setLoading] = useState(true);
   const [errorCode, setErrorCode] = useState(null);
 
-  const { favs, isFav, addToFav, removeFromFav, getUserFavs, addToCart } = useMain();
-  const { isLoggedIn } = useUser();
-  const [isFavorited, setIsFavorited] = useState(false);
-  const [isActionLoading, setIsActionLoading] = useState(false);
+  const { addToCart } = useMain();
   const [isCartLoading, setIsCartLoading] = useState(false);
   const [selectedSize, setSelectedSize] = useState("");
   const [selectedColor, setSelectedColor] = useState("");
@@ -29,12 +25,6 @@ export default function ItemPage() {
   const productId = product?._id;
 
   const handleAddToCart = async () => {
-    if (!isLoggedIn) {
-      toast.error("يرجى تسجيل الدخول أولاً");
-      router.push("/auth/login");
-      return;
-    }
-
     if (product.colors?.length > 0 && !selectedColor) {
       toast.error("يرجى اختيار اللون");
       return;
@@ -47,13 +37,13 @@ export default function ItemPage() {
 
     setIsCartLoading(true);
     try {
-      const res = await addToCart(productId, 1, selectedColor, selectedSize);
+      const res = await addToCart(productId, 1, selectedColor, selectedSize, product);
       if (res.successful) {
         toast.success("تمت الإضافة إلى السلة بنجاح ✅");
       } else {
         toast.error(res.msg || "فشلت عملية الإضافة");
       }
-    } catch (err) {
+    } catch {
       toast.error("حدث خطأ ما");
     } finally {
       setIsCartLoading(false);
@@ -63,12 +53,6 @@ export default function ItemPage() {
   const [isBuyNowLoading, setIsBuyNowLoading] = useState(false);
 
   const handleBuyNow = async () => {
-    if (!isLoggedIn) {
-      toast.error("يرجى تسجيل الدخول أولاً");
-      router.push("/auth/login");
-      return;
-    }
-
     if (product.colors?.length > 0 && !selectedColor) {
       toast.error("يرجى اختيار اللون");
       return;
@@ -81,14 +65,14 @@ export default function ItemPage() {
 
     setIsBuyNowLoading(true);
     try {
-      const res = await addToCart(productId, 1, selectedColor, selectedSize);
+      const res = await addToCart(productId, 1, selectedColor, selectedSize, product);
       if (res.successful) {
         toast.success("تمت الإضافة، جاري التحويل لإتمام الطلب...");
         router.push("/checkout/confirm");
       } else {
         toast.error(res.msg || "فشلت عملية الإضافة");
       }
-    } catch (err) {
+    } catch {
       toast.error("حدث خطأ ما");
     } finally {
       setIsBuyNowLoading(false);
@@ -129,42 +113,6 @@ export default function ItemPage() {
       fetchProduct();
     }
   }, [id]);
-
-  useEffect(() => {
-    if (isLoggedIn && productId) {
-      getUserFavs();
-    }
-  }, [isLoggedIn, productId, getUserFavs]);
-
-  useEffect(() => {
-    if (productId) {
-      setIsFavorited(isFav(productId));
-    }
-  }, [productId, favs, isFav]);
-
-  const handleToggleFav = async () => {
-    if (!isLoggedIn) {
-      toast.error("يرجى تسجيل الدخول أولاً للمتابعة");
-      router.push("/auth/login");
-      return;
-    }
-
-    if (!productId) return;
-
-    setIsActionLoading(true);
-    try {
-      if (isFavorited) {
-        await removeFromFav(productId);
-      } else {
-        await addToFav(productId);
-      }
-      setIsFavorited(!isFavorited);
-    } catch (error) {
-      console.error("Error toggling favorite:", error);
-    } finally {
-      setIsActionLoading(false);
-    }
-  };
 
   if (loading) {
     return (
@@ -272,7 +220,7 @@ export default function ItemPage() {
           <div className="flex gap-4 mb-8">
             <button
               onClick={handleAddToCart}
-              disabled={isCartLoading || isBuyNowLoading}
+              disabled={isCartLoading || isBuyNowLoading || product.stock === false}
               className="flex-1 flex items-center justify-center gap-2 border-2 border-emerald-700 text-emerald-700 font-semibold py-3 rounded-lg hover:bg-emerald-50 transition disabled:opacity-50"
               title={(!selectedColor && product.colors?.length > 0) || (!selectedSize && product.size?.length > 0) ? "يرجى اختيار المقاس واللون" : ""}
             >
@@ -288,7 +236,7 @@ export default function ItemPage() {
 
             <button
               onClick={handleBuyNow}
-              disabled={isCartLoading || isBuyNowLoading}
+              disabled={isCartLoading || isBuyNowLoading || product.stock === false}
               className="flex-1 flex items-center justify-center gap-2 bg-emerald-700 text-white font-semibold py-3 rounded-lg hover:bg-emerald-800 transition disabled:opacity-50"
               title={(!selectedColor && product.colors?.length > 0) || (!selectedSize && product.size?.length > 0) ? "يرجى اختيار المقاس واللون" : ""}
             >
@@ -301,23 +249,10 @@ export default function ItemPage() {
               )}
             </button>
 
-            <button
-              onClick={handleToggleFav}
-              disabled={!isLoggedIn || isActionLoading}
-              className={`p-3 border rounded-lg transition ${isFavorited
-                ? "border-red-300 bg-red-50 hover:bg-red-100"
-                : "border-gray-300 hover:bg-gray-100"
-                } ${!isLoggedIn ? "opacity-50 cursor-not-allowed" : ""}`}
-              title={isLoggedIn ? (isFavorited ? "إزالة من المفضلة" : "إضافة إلى المفضلة") : "يجب تسجيل الدخول"}
-            >
-              <Heart
-                size={22}
-                fill={isFavorited ? "#ef4444" : "none"}
-                stroke={isFavorited ? "#ef4444" : "currentColor"}
-                className={isFavorited ? "text-red-500" : ""}
-              />
-            </button>
           </div>
+          {product.stock === false && (
+            <p className="text-red-600 font-medium mb-6">هذا المنتج غير متاح حالياً</p>
+          )}
 
           {/* Extra Info */}
           <ul className="text-sm text-gray-600 space-y-2">

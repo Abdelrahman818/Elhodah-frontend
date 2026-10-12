@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { ShoppingCart, Users, Box } from "lucide-react";
 import { endPoints } from "@/config";
+import { useUser } from "@/context/UserContext";
 
 export default function AdminDashboard() {
+  const { firebaseToken } = useUser();
   const [stats, setStats] = useState([]);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -16,6 +18,7 @@ export default function AdminDashboard() {
         const res = await fetch(endPoints.dashboard, {
           headers: {
             "Content-Type": "application/json",
+            Authorization: `Bearer ${firebaseToken}`,
           },
           credentials: "include",
         }
@@ -58,7 +61,7 @@ export default function AdminDashboard() {
     };
 
     fetchDashboard();
-  }, []);
+  }, [firebaseToken]);
 
   if (loading) {
     return <p className="text-center mt-10">Loading...</p>;

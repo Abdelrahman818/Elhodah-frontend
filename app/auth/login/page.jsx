@@ -1,18 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { toast } from "react-hot-toast";
 import { endPoints } from "@/config";
 import { useRouter } from "next/navigation";
-import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from "firebase/auth";
+import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, signOut } from "firebase/auth";
 import { auth } from "../../../firebaseConfig";
-import { fetchDemoUsers, isDemoMode, loginDemoUser } from "@/lib/demoMode";
-import { useUser } from "@/context/UserContext";
+import { isDemoMode } from "@/lib/demoMode";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { refreshUser } = useUser();
   const [form, setForm] = useState({
     email: "",
     password: "",
@@ -36,6 +33,18 @@ export default function LoginPage() {
       if (!data.successful) throw new Error(data.msg);
     } catch (err) {
       console.error("Backend sync error:", err);
+      throw err;
+    }
+  };
+
+  const verifyAdmin = async (token) => {
+    const response = await fetch(endPoints.getRole, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const result = await response.json();
+    if (!response.ok || !result.successful || !result.isAdmin) {
+      await signOut(auth);
+      throw new Error("This account is not authorized for administration");
     }
   };
 
@@ -49,31 +58,25 @@ export default function LoginPage() {
     setLoading(true);
     try {
       if (isDemoMode) {
-        const users = await fetchDemoUsers();
-        const demoUser = users.find((user) => user.email === form.email);
-
-        if (!demoUser || demoUser.password !== form.password) {
-          throw new Error("Invalid demo credentials");
-        }
-
-        loginDemoUser(demoUser);
-        await refreshUser();
-        toast.success("Demo login successful");
-        router.push("/");
-        router.refresh();
-        return;
+        throw new Error("Admin sign-in is unavailable in demo mode");
       }
 
       const userCredential = await signInWithEmailAndPassword(auth, form.email, form.password);
       const token = await userCredential.user.getIdToken();
       await syncWithBackend(token);
+      await verifyAdmin(token);
 
-      toast.success("تم تسجيل الدخول بنجاح! 🎉");
-      router.push("/");
+      toast.success("تم تسجيل دخول الإدارة بنجاح");
+      router.push("/admin");
       router.refresh();
     } catch (error) {
+      try {
+        await signOut(auth);
+      } catch (signOutError) {
+        console.error("Unable to clear failed admin session:", signOutError);
+      }
       console.error("Login error:", error);
-      toast.error("البريد الإلكتروني أو كلمة المرور غير صحيحة ❌");
+      toast.error(error.message || "تعذر تسجيل الدخول بهذه الصلاحيات");
     } finally {
       setLoading(false);
     }
@@ -83,14 +86,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       if (isDemoMode) {
-        const users = await fetchDemoUsers();
-        const demoUser = users[0];
-        loginDemoUser(demoUser);
-        await refreshUser();
-        toast.success("Demo login successful");
-        router.push("/");
-        router.refresh();
-        return;
+        throw new Error("Admin sign-in is unavailable in demo mode");
       }
 
       const provider = new GoogleAuthProvider();
@@ -98,13 +94,19 @@ export default function LoginPage() {
       const userCredential = await signInWithPopup(auth, provider);
       const token = await userCredential.user.getIdToken();
       await syncWithBackend(token);
+      await verifyAdmin(token);
 
-      toast.success("تم تسجيل الدخول بنجاح! 🎉");
-      router.push("/");
+      toast.success("تم تسجيل دخول الإدارة بنجاح");
+      router.push("/admin");
       router.refresh();
     } catch (error) {
+      try {
+        await signOut(auth);
+      } catch (signOutError) {
+        console.error("Unable to clear failed admin session:", signOutError);
+      }
       console.error(`Google login error:`, error);
-      toast.error(`فشل تسجيل الدخول بواسطة Google`);
+      toast.error(error.message || "فشل تسجيل الدخول بهذه الصلاحيات");
     } finally {
       setLoading(false);
     }
@@ -115,10 +117,10 @@ export default function LoginPage() {
       <div className="w-full max-w-md bg-white rounded-xl shadow-md p-8">
 
         <h1 className="text-3xl font-bold text-center mb-2">
-          تسجيل الدخول
+          دخول الإدارة
         </h1>
         <p className="text-center text-gray-500 mb-8">
-          مرحبًا بعودتك إلى الهدى
+          تسجيل دخول مخصص لفريق الإدارة
         </p>
 
         <form onSubmit={handleEmailLogin} className="space-y-4">
@@ -139,15 +141,6 @@ export default function LoginPage() {
             placeholder={isDemoMode ? "demo" : ""}
             onChange={handleChange}
           />
-
-          <div className="flex justify-between items-center text-sm">
-            <Link
-              href="/forgot-password"
-              className="text-emerald-700 hover:underline"
-            >
-              نسيت كلمة المرور؟
-            </Link>
-          </div>
 
           <button
             type="submit"
@@ -179,15 +172,6 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <p className="text-center text-gray-600 mt-6">
-          ليس لديك حساب؟{" "}
-          <Link
-            href="/auth/signup"
-            className="text-emerald-700 hover:underline font-medium"
-          >
-            إنشاء حساب
-          </Link>
-        </p>
       </div>
     </main>
   );

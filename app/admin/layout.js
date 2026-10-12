@@ -24,7 +24,7 @@ export default function AdminLayout({ children }) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [checkingAdmin, setCheckingAdmin] = useState(true);
   const router = useRouter();
-  const { user, isLoggedIn, logout, loading: userLoading } = useUser();
+  const { user, isLoggedIn, logout, firebaseToken, loading: userLoading } = useUser();
 
   useEffect(() => {
     const checkAdminAccess = async () => {
@@ -38,6 +38,7 @@ export default function AdminLayout({ children }) {
       try {
         // Check if user is admin via getRole endpoint
         const res = await fetch(endPoints.getRole, {
+          headers: { Authorization: `Bearer ${firebaseToken}` },
           credentials: 'include',
         });
 
@@ -62,7 +63,7 @@ export default function AdminLayout({ children }) {
     };
 
     checkAdminAccess();
-  }, [isLoggedIn, userLoading, router]);
+  }, [firebaseToken, isLoggedIn, userLoading, router]);
 
   const handleLogout = async () => {
     await logout();
@@ -77,7 +78,7 @@ export default function AdminLayout({ children }) {
     { name: "Orders", icon: <ShoppingCart />, href: "/admin/orders" },
     { name: "Users", icon: <Users />, href: "/admin/users" },
     { name: "Home", icon: <HomeIcon />, href: "/" },
-    { name: "Logout", icon: <LogOutIcon />, href: "/auth/logout" },
+    { name: "Logout", icon: <LogOutIcon />, action: handleLogout },
   ];
 
   // Show loading while checking admin status
@@ -111,14 +112,25 @@ export default function AdminLayout({ children }) {
 
         <nav className="mt-4">
           {menuItems.map((item) => (
-            <Link
-              key={item.name}
-              href={item.href}
-              className="flex items-center gap-3 px-6 py-3 text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition"
-            >
-              {item.icon}
-              <span>{item.name}</span>
-            </Link>
+            item.action ? (
+              <button
+                key={item.name}
+                onClick={item.action}
+                className="w-full flex items-center gap-3 px-6 py-3 text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition"
+              >
+                {item.icon}
+                <span>{item.name}</span>
+              </button>
+            ) : (
+              <Link
+                key={item.name}
+                href={item.href}
+                className="flex items-center gap-3 px-6 py-3 text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition"
+              >
+                {item.icon}
+                <span>{item.name}</span>
+              </Link>
+            )
           ))}
         </nav>
       </aside>

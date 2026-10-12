@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Trash2, Edit, User, Loader2 } from "lucide-react";
 import { endPoints } from "@/config";
 import { toast } from "react-hot-toast";
+import { adminFetch } from "@/lib/adminFetch";
 
 export default function UsersAdmin() {
   const [users, setUsers] = useState([]);
@@ -15,7 +16,7 @@ export default function UsersAdmin() {
   const fetchUsers = async () => {
     try {
       setLoading(true);
-      const res = await fetch(endPoints.users, {
+      const res = await adminFetch(endPoints.users, {
         credentials: 'include',
       });
       const json = await res.json();
@@ -47,7 +48,7 @@ export default function UsersAdmin() {
 
   const handleUpdate = async () => {
     try {
-      const res = await fetch(`${endPoints.users}/${editingId}`, {
+      const res = await adminFetch(`${endPoints.users}/${editingId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -69,7 +70,7 @@ export default function UsersAdmin() {
   const handleDelete = async (id) => {
     if (!window.confirm("هل أنت متأكد من حذف هذا المستخدم؟")) return;
     try {
-      const res = await fetch(`${endPoints.users}/${id}`, {
+      const res = await adminFetch(`${endPoints.users}/${id}`, {
         method: 'DELETE',
         credentials: 'include',
       });

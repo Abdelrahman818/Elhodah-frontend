@@ -1,62 +1,95 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { toast } from "react-hot-toast";
+import { useRouter } from "next/navigation";
 import { endPoints } from "@/config";
 import { useMain } from "@/context/MainContext";
-import { useUser } from "@/context/UserContext";
-import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
-import { isDemoMode } from "@/lib/demoMode";
+import { clearStoredCartAfterOrder } from "@/lib/cartStorage.mjs";
 
 export default function CheckoutPage() {
   const { cart, clearCart } = useMain();
-  const { user, isLoggedIn, loading, firebaseToken } = useUser();
   const router = useRouter();
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const checkoutRequestId = useRef(null);
   const [form, setForm] = useState({
-    name: user?.name || "",
-    phone: user?.phone || "",
-    address: user?.address || "",
-    city: user?.city || "",
+    name: "",
+    phone: "",
+    address: "",
+    governorate: "",
     notes: "",
   });
-
-  const subtotal = cart.reduce(
-    (sum, item) => sum + (item.salePrice || item.price) * item.quantity,
-    0
-  );
-
-  useEffect(() => {
-    if (!loading && !isLoggedIn) {
-      toast.error("يرجى تسجيل الدخول أولاً");
-      router.push("/auth/login");
-    } else if (cart.length === 0) {
-      router.push("/shop");
-    }
-  }, [cart, isLoggedIn, loading, router]);
+  const [rates, setRates] = useState([]);
+  const [currentProducts, setCurrentProducts] = useState({});
+  const [loadingQuote, setLoadingQuote] = useState(true);
+  const [quoteError, setQuoteError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const checkoutRequestId = useRef(null);
 
   useEffect(() => {
-    if (user) {
-      setForm((prev) => ({
-        ...prev,
-        name: prev.name || user.name || "",
-        phone: prev.phone || user.phone || "",
-        address: prev.address || user.address || "",
-        city: prev.city || user.city || "",
-      }));
-    }
-  }, [user]);
+    if (!cart.length) router.replace("/checkout/cart");
+  }, [cart.length, router]);
 
-  const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+  useEffect(() => {
+    let active = true;
+    const loadQuote = async () => {
+      setLoadingQuote(true);
+      setQuoteError("");
+      try {
+        const [ratesResponse, ...productResponses] = await Promise.all([
+          fetch(endPoints.shippingRates),
+          ...cart.map((item) => fetch(endPoints.getProduct(item.productId))),
+        ]);
+        const ratesResult = await ratesResponse.json();
+        if (!ratesResponse.ok || !ratesResult.successful) {
+          throw new Error(ratesResult.msg || "Unable to retrieve delivery fees");
+        }
+        const productsResult = await Promise.all(productResponses.map(async (response) => {
+          const result = await response.json();
+          if (!response.ok || !result.successful || !result.data) {
+            throw new Error(result.msg || "A cart product is no longer available");
+          }
+          return result.data;
+        }));
+        if (active) {
+          setRates(Array.isArray(ratesResult.data) ? ratesResult.data : []);
+          setCurrentProducts(Object.fromEntries(
+            productsResult.map((product) => [String(product._id), product])
+          ));
+        }
+      } catch (error) {
+        if (active) setQuoteError(error.message || "Unable to validate your cart");
+      } finally {
+        if (active) setLoadingQuote(false);
+      }
+    };
+    if (cart.length) loadQuote();
+    else setLoadingQuote(false);
+
+    return () => { active = false; };
+  }, [cart]);
+
+  const subtotal = useMemo(() => cart.reduce((sum, item) => {
+    const product = currentProducts[item.productId];
+    const price = product?.salePrice ?? product?.price;
+    return sum + (Number.isFinite(price) ? price * item.quantity : 0);
+  }, 0), [cart, currentProducts]);
+
+  const selectedRate = rates.find((rate) => rate.governorate === form.governorate);
+  const shippingFee = selectedRate?.fee ?? null;
+  const total = shippingFee === null ? null : subtotal + shippingFee;
+  const productsUnavailable = cart.some((item) => {
+    const product = currentProducts[item.productId];
+    return !product || product.stock === false;
+  });
+
+  const handleChange = (event) => {
+    setForm((previous) => ({ ...previous, [event.target.name]: event.target.value }));
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (cart.length === 0) {
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (isSubmitting || loadingQuote || quoteError || productsUnavailable || !selectedRate) return;
+    if (!cart.length) {
       toast.error("سلة التسوق فارغة");
       return;
     }
@@ -69,51 +102,40 @@ export default function CheckoutPage() {
         sessionStorage.setItem("elhoda-checkout-request-id", checkoutRequestId.current);
       }
 
-      const orderData = {
-        name: form.name,
-        email: user?.email || "",
-        phone: form.phone,
-        address: `${form.address}, ${form.city}`,
-        notes: form.notes,
-        products: cart.map(item => ({
-          product: item.productId,
-          quantity: item.quantity,
-          color: item.color,
-          size: item.size
-        })),
-      };
-
-      if (isDemoMode) {
-        toast.success("Demo order placed successfully");
-        await clearCart();
-        router.push("/");
-        return;
-      }
-
-      const res = await fetch(endPoints.orders, {
+      const response = await fetch(endPoints.orders, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${firebaseToken}`,
           "Idempotency-Key": checkoutRequestId.current,
         },
-        credentials: "include",
-        body: JSON.stringify(orderData),
+        body: JSON.stringify({
+          name: form.name,
+          phone: form.phone,
+          address: form.address,
+          governorate: form.governorate,
+          notes: form.notes,
+          products: cart.map((item) => ({
+            product: item.productId,
+            quantity: item.quantity,
+            color: item.color,
+            size: item.size,
+          })),
+        }),
       });
-
-      const json = await res.json();
-      if (json.successful) {
-        toast.success("تم إرسال الطلب بنجاح ✅");
-        sessionStorage.removeItem("elhoda-checkout-request-id");
-        checkoutRequestId.current = null;
-        await clearCart();
-        router.push("/");
-      } else {
-        toast.error(json.msg || "فشلت عملية إرسال الطلب");
+      const result = await response.json();
+      if (!response.ok || !result.successful || !result.data?.orderId) {
+        toast.error(result.msg || "فشلت عملية إرسال الطلب");
+        return;
       }
-    } catch (err) {
-      console.error("Submit order error:", err);
-      toast.error("حدث خطأ ما أثناء إرسال الطلب");
+
+      clearStoredCartAfterOrder(window.localStorage, result);
+      await clearCart();
+      sessionStorage.removeItem("elhoda-checkout-request-id");
+      checkoutRequestId.current = null;
+      router.push(`/checkout/success/${encodeURIComponent(result.data.orderId)}`);
+    } catch (error) {
+      console.error("Submit order error:", error);
+      toast.error("حدث خطأ أثناء إرسال الطلب. يمكنك إعادة المحاولة بأمان.");
     } finally {
       setIsSubmitting(false);
     }
@@ -122,94 +144,103 @@ export default function CheckoutPage() {
   return (
     <main className="min-h-screen bg-gray-50 py-16">
       <div className="max-w-6xl mx-auto px-4">
+        <h1 className="text-4xl font-bold mb-10 text-center">إتمام الطلب</h1>
 
-        <h1 className="text-4xl font-bold mb-10 text-center">
-          إتمام الطلب
-        </h1>
+        {quoteError && (
+          <p role="alert" className="mb-6 rounded-lg bg-red-50 p-4 text-red-700">
+            {quoteError}
+          </p>
+        )}
+        {!loadingQuote && !quoteError && rates.length === 0 && (
+          <p role="status" className="mb-6 rounded-lg bg-amber-50 p-4 text-amber-800">
+            لم تُضف رسوم التوصيل بعد. يرجى المحاولة لاحقاً بعد إعدادها من لوحة الإدارة.
+          </p>
+        )}
+        {productsUnavailable && (
+          <p role="alert" className="mb-6 rounded-lg bg-red-50 p-4 text-red-700">
+            يوجد منتج غير متاح حالياً. ارجع إلى السلة لتحديثها.
+          </p>
+        )}
 
-        <form
-          onSubmit={handleSubmit}
-          className="grid grid-cols-1 md:grid-cols-3 gap-8"
-        >
-          {/* Shipping Info */}
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-8">
           <div className="md:col-span-2 bg-white rounded-xl shadow-md p-6">
-            <h2 className="text-xl font-bold mb-6">
-              بيانات الشحن
-            </h2>
-
+            <h2 className="text-xl font-bold mb-6">بيانات التوصيل</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
-                label="الاسم بالكامل"
-                name="name"
-                value={form.name}
-                onChange={handleChange}
-              />
-
-              <Input
-                label="رقم الموبايل"
-                name="phone"
-                value={form.phone}
-                onChange={handleChange}
-              />
-
-              <div className="sm:col-span-2">
-                <Input
-                  label="العنوان بالتفصيل"
-                  name="address"
-                  value={form.address}
+              <Input label="الاسم بالكامل" name="name" value={form.name} onChange={handleChange} />
+              <Input label="رقم الموبايل" name="phone" type="tel" value={form.phone} onChange={handleChange} />
+              <label className="flex flex-col sm:col-span-2">
+                <span className="mb-1 text-sm font-medium text-gray-700">المحافظة / المنطقة</span>
+                <select
+                  name="governorate"
+                  value={form.governorate}
                   onChange={handleChange}
-                />
-              </div>
-
+                  required
+                  className="border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                >
+                  <option value="">اختر المنطقة</option>
+                  {rates.map(({ governorate, fee }) => (
+                    <option key={governorate} value={governorate}>
+                      {governorate} — {fee} جنيه توصيل
+                    </option>
+                  ))}
+                </select>
+              </label>
               <Input
-                label="المدينة"
-                name="city"
-                value={form.city}
+                label="العنوان بالتفصيل"
+                name="address"
+                value={form.address}
                 onChange={handleChange}
+                className="sm:col-span-2"
               />
-
-              <div className="sm:col-span-2">
-                <Input
-                  label="ملاحظات إضافية (اختياري)"
+              <label className="flex flex-col sm:col-span-2">
+                <span className="mb-1 text-sm font-medium text-gray-700">ملاحظات إضافية (اختياري)</span>
+                <textarea
                   name="notes"
                   value={form.notes}
                   onChange={handleChange}
+                  maxLength={1000}
+                  className="border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                 />
-              </div>
+              </label>
             </div>
           </div>
 
-          {/* Order Summary */}
           <div className="bg-white rounded-xl shadow-md p-6 h-fit">
-            <h2 className="text-xl font-bold mb-6">
-              ملخص الطلب
-            </h2>
-
+            <h2 className="text-xl font-bold mb-6">ملخص الطلب</h2>
+            <div className="space-y-3 mb-5">
+              {cart.map((item) => {
+                const product = currentProducts[item.productId];
+                const unitPrice = product?.salePrice ?? product?.price;
+                return (
+                  <div key={item.cartId} className="flex justify-between gap-4 text-sm">
+                    <span>{product?.title || item.title} × {item.quantity}</span>
+                    <span>{Number.isFinite(unitPrice) ? unitPrice * item.quantity : "—"} جنيه</span>
+                  </div>
+                );
+              })}
+            </div>
             <div className="flex justify-between mb-3 text-gray-600">
-              <span>الإجمالي</span>
-              <span>{subtotal} جنيه</span>
+              <span>المجموع الفرعي</span>
+              <span>{loadingQuote ? "..." : subtotal} جنيه</span>
             </div>
-
             <div className="flex justify-between mb-3 text-gray-600">
-              <span>الشحن</span>
-              <span>يحسب عند التوصيل</span>
+              <span>التوصيل (تقديري)</span>
+              <span>{shippingFee === null ? "اختر المنطقة" : `${shippingFee} جنيه`}</span>
             </div>
-
-            <div className="flex justify-between font-bold text-lg mb-6">
-              <span>المجموع</span>
-              <span>{subtotal} جنيه</span>
+            <p className="text-xs text-gray-500 mb-4">
+              رسوم تقديرية يحددها المتجر لخدمة DHL أو Bosta، وليست تسعيرة مباشرة من شركة الشحن.
+            </p>
+            <div className="flex justify-between font-bold text-lg border-t pt-4 mb-6">
+              <span>الإجمالي عند الاستلام</span>
+              <span>{total === null ? "—" : `${total} جنيه`}</span>
             </div>
-
+            <p className="mb-4 text-sm font-medium text-gray-700">طريقة الدفع: الدفع النقدي عند الاستلام</p>
             <button
               type="submit"
-              disabled={isSubmitting || cart.length === 0}
+              disabled={isSubmitting || loadingQuote || !!quoteError || productsUnavailable || !selectedRate}
               className="w-full bg-emerald-700 text-white py-3 rounded-lg hover:bg-emerald-800 transition flex items-center justify-center gap-2 disabled:opacity-50"
             >
-              {isSubmitting ? (
-                <Loader2 className="animate-spin" size={20} />
-              ) : (
-                "تأكيد الطلب (الدفع عند الاستلام)"
-              )}
+              {isSubmitting || loadingQuote ? <Loader2 className="animate-spin" size={20} /> : "تأكيد الطلب"}
             </button>
           </div>
         </form>
@@ -218,17 +249,16 @@ export default function CheckoutPage() {
   );
 }
 
-function Input({ label, ...props }) {
+function Input({ label, className = "", ...props }) {
   return (
-    <div className="flex flex-col">
-      <label className="mb-1 text-sm font-medium text-gray-700">
-        {label}
-      </label>
+    <label className={`flex flex-col ${className}`}>
+      <span className="mb-1 text-sm font-medium text-gray-700">{label}</span>
       <input
         {...props}
+        required
+        maxLength={props.name === "phone" ? 40 : props.name === "name" ? 120 : 1000}
         className="border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-        required={label !== "ملاحظات إضافية (اختياري)"}
       />
-    </div>
+    </label>
   );
 }

@@ -1,46 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Facebook, Instagram, Twitter } from "lucide-react";
+import { Facebook, Instagram } from "lucide-react";
 import Link from "next/link";
-import { useUser } from "@/context/UserContext";
-import { endPoints } from "@/config";
 
 export default function Footer() {
-  const [isAdmin, setIsAdmin] = useState(false);
-  const { isLoggedIn, loading: userLoading } = useUser();
-
-  useEffect(() => {
-    const checkAdminStatus = async () => {
-      if (!isLoggedIn || userLoading) {
-        setIsAdmin(false);
-        return;
-      }
-
-      try {
-        const res = await fetch(endPoints.getRole, {
-          credentials: 'include',
-        });
-
-        if (res.ok) {
-          const json = await res.json();
-          if (json.successful && json.isAdmin) {
-            setIsAdmin(true);
-          } else {
-            setIsAdmin(false);
-          }
-        } else {
-          setIsAdmin(false);
-        }
-      } catch (error) {
-        console.error("Error checking admin status:", error);
-        setIsAdmin(false);
-      }
-    };
-
-    checkAdminStatus();
-  }, [isLoggedIn, userLoading]);
-
   return (
     <footer className="bg-gray-900 text-white py-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-3 gap-8">
@@ -61,11 +24,6 @@ export default function Footer() {
             <li>
               <Link href="/contact" className="hover:text-emerald-600 transition">تواصل معنا</Link>
             </li>
-            {isAdmin && (
-              <li>
-                <Link href="/admin" className="hover:text-emerald-600 transition">لوحة التحكم</Link>
-              </li>
-            )}
           </ul>
         </div>
 

@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { Trash2, Loader2 } from "lucide-react";
-import { endPoints, BASE_API_URL } from "@/config";
+import { endPoints } from "@/config";
 import { toast } from "react-hot-toast";
+import { adminFetch } from "@/lib/adminFetch";
 
 export default function OrdersAdmin() {
   const [orders, setOrders] = useState([]);
@@ -14,7 +15,7 @@ export default function OrdersAdmin() {
   const fetchOrders = async () => {
     try {
       setLoading(true);
-      const res = await fetch(endPoints.orders, {
+      const res = await adminFetch(endPoints.orders, {
         credentials: 'include',
       });
       const json = await res.json();
@@ -37,7 +38,7 @@ export default function OrdersAdmin() {
 
   const handleStatusChange = async (id, newStatus) => {
     try {
-      const res = await fetch(`${endPoints.orders}/${id}`, {
+      const res = await adminFetch(`${endPoints.orders}/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -58,7 +59,7 @@ export default function OrdersAdmin() {
   const handleDelete = async (id) => {
     if (!window.confirm("هل أنت متأكد من حذف هذا الطلب؟")) return;
     try {
-      const res = await fetch(`${endPoints.orders}/${id}`, {
+      const res = await adminFetch(`${endPoints.orders}/${id}`, {
         method: 'DELETE',
         credentials: 'include',
       });

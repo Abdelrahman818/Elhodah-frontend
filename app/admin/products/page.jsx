@@ -5,6 +5,7 @@ import { Trash2, Edit, Plus, Upload, X } from "lucide-react";
 import { endPoints } from "@/config";
 import { toast } from "react-hot-toast";
 import { getImageUrl } from "@/lib/imageUrl";
+import { adminFetch } from "@/lib/adminFetch";
 
 export default function ProductsAdmin() {
   const [products, setProducts] = useState([]);
@@ -36,8 +37,8 @@ export default function ProductsAdmin() {
     try {
       setLoading(true);
       const [productsRes, categoriesRes] = await Promise.all([
-        fetch(endPoints.products),
-        fetch(endPoints.categories())
+        adminFetch(endPoints.products),
+        adminFetch(endPoints.categories())
       ]);
 
       const productsJson = await productsRes.json();
@@ -109,7 +110,7 @@ export default function ProductsAdmin() {
     if (!confirm("Are you sure you want to delete this product image?")) return;
 
     try {
-      const response = await fetch(`${endPoints.products}/${productId}/images/${index}`, {
+      const response = await adminFetch(`${endPoints.products}/${productId}/images/${index}`, {
         method: "DELETE",
         credentials: "include",
       });
@@ -166,7 +167,7 @@ export default function ProductsAdmin() {
         formData.append("images", image);
       });
 
-      const res = await fetch(endPoints.products, {
+      const res = await adminFetch(endPoints.products, {
         method: "POST",
         body: formData,
         credentials: "include",
@@ -247,7 +248,7 @@ export default function ProductsAdmin() {
         formData.append("images", image);
       });
 
-      const res = await fetch(endPoints.products + `/${editingId}`, {
+      const res = await adminFetch(endPoints.products + `/${editingId}`, {
         method: "PATCH",
         body: formData,
         credentials: "include",
@@ -275,7 +276,7 @@ export default function ProductsAdmin() {
     if (!confirm("Are you sure you want to delete this product?")) return;
 
     try {
-      const res = await fetch(endPoints.products + `/${id}`, {
+      const res = await adminFetch(endPoints.products + `/${id}`, {
         method: "DELETE",
         credentials: "include",
       });

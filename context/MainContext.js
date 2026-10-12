@@ -3,17 +3,18 @@
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { endPoints } from "@/config";
 import {
-  addDemoCartItem,
   addDemoFav,
-  clearDemoCart,
   fetchDemoProducts,
-  getDemoCart,
   getDemoFavs,
   isDemoMode,
-  removeDemoCartItem,
   removeDemoFav,
-  updateDemoCartItem,
 } from "@/lib/demoMode";
+import {
+  createCartItem,
+  readStoredCart,
+  reconcileCart,
+  writeStoredCart,
+} from "@/lib/cartStorage.mjs";
 
 const MainContext = createContext(undefined);
 
@@ -33,12 +34,17 @@ export const MainProvider = ({ children }) => {
       setValue((prev) => ({ ...prev, loading: true }));
       if (isDemoMode) {
         const products = await fetchDemoProducts();
-        setValue((prev) => ({
-          ...prev,
-          products,
-          loading: false,
-          error: null,
-        }));
+        setValue((prev) => {
+          const cart = reconcileCart(prev.cart, products);
+          writeStoredCart(window.localStorage, cart);
+          return {
+            ...prev,
+            products,
+            cart,
+            loading: false,
+            error: null,
+          };
+        });
         return;
       }
 
@@ -49,12 +55,18 @@ export const MainProvider = ({ children }) => {
       }
 
       const json = await res.json();
-      setValue((prev) => ({
-        ...prev,
-        products: json.data || [],
-        loading: false,
-        error: null,
-      }));
+      const products = Array.isArray(json.data) ? json.data : [];
+      setValue((prev) => {
+        const cart = reconcileCart(prev.cart, products);
+        writeStoredCart(window.localStorage, cart);
+        return {
+          ...prev,
+          products,
+          cart,
+          loading: false,
+          error: null,
+        };
+      });
     } catch (error) {
       console.error("Failed to fetch products:", error.message);
       setValue((prev) => ({
@@ -170,55 +182,42 @@ export const MainProvider = ({ children }) => {
   // --- Cart Functions ---
 
   const getUserCart = useCallback(async () => {
-    if (isDemoMode) {
-      setValue((prev) => ({
-        ...prev,
-        cart: getDemoCart(),
-        cartLoading: false,
-      }));
-      return;
-    }
-
     try {
-      setValue((prev) => ({ ...prev, cartLoading: true }));
-      const res = await fetch(endPoints.cart(), {
-        credentials: 'include',
-      });
-
-      if (!res.ok) throw new Error("Failed to fetch cart");
-
-      const json = await res.json();
+      const cart = readStoredCart(window.localStorage);
       setValue((prev) => ({
         ...prev,
-        cart: json.data || [],
+        cart,
         cartLoading: false,
       }));
     } catch (error) {
-      console.error("Fetch cart error:", error.message);
+      console.error("Load cart error:", error.message);
       setValue((prev) => ({ ...prev, cartLoading: false }));
     }
   }, []);
 
-  const addToCart = async (productId, quantity, color, size) => {
+  const addToCart = async (productId, quantity, color, size, productData) => {
     try {
-      if (isDemoMode) {
-        const cart = await addDemoCartItem(productId, quantity, color, size);
-        setValue((prev) => ({ ...prev, cart }));
-        return { successful: true };
+      const product = productData || value.products.find((item) => String(item._id) === String(productId));
+      if (!product || product.stock === false) {
+        return { successful: false, msg: "المنتج غير متاح حالياً" };
       }
 
-      const res = await fetch(endPoints.cart(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ productId, quantity, color, size }),
-      });
+      const item = createCartItem(product, quantity, color, size);
+      if (!item) return { successful: false, msg: "بيانات المنتج أو الكمية غير صالحة" };
 
-      const json = await res.json();
-      if (json.successful) {
-        await getUserCart();
+      const existing = value.cart.find((entry) => entry.cartId === item.cartId);
+      const nextQuantity = (existing?.quantity || 0) + quantity;
+      if (nextQuantity > 99) {
+        return { successful: false, msg: "الحد الأقصى للكمية في السلة هو 99" };
       }
-      return json;
+      const nextCart = existing
+        ? value.cart.map((entry) => entry.cartId === item.cartId
+          ? { ...item, quantity: nextQuantity }
+          : entry)
+        : [...value.cart, item];
+      writeStoredCart(window.localStorage, nextCart);
+      setValue((prev) => ({ ...prev, cart: nextCart }));
+      return { successful: true };
     } catch (error) {
       console.error("Add to cart error:", error.message);
       return { successful: false, msg: error.message };
@@ -227,24 +226,15 @@ export const MainProvider = ({ children }) => {
 
   const updateCartQty = async (itemId, quantity) => {
     try {
-      if (isDemoMode) {
-        const cart = updateDemoCartItem(itemId, quantity);
-        setValue((prev) => ({ ...prev, cart }));
-        return { successful: true };
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
+        return { successful: false, msg: "الكمية غير صالحة" };
       }
-
-      const res = await fetch(`${endPoints.cart()}/item/${itemId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ quantity }),
-      });
-
-      const json = await res.json();
-      if (json.successful) {
-        await getUserCart();
-      }
-      return json;
+      const cart = value.cart.map((item) => item.cartId === itemId
+        ? { ...item, quantity }
+        : item);
+      writeStoredCart(window.localStorage, cart);
+      setValue((prev) => ({ ...prev, cart }));
+      return { successful: true };
     } catch (error) {
       console.error("Update cart error:", error.message);
       return { successful: false, msg: error.message };
@@ -253,22 +243,10 @@ export const MainProvider = ({ children }) => {
 
   const removeFromCart = async (itemId) => {
     try {
-      if (isDemoMode) {
-        const cart = removeDemoCartItem(itemId);
-        setValue((prev) => ({ ...prev, cart }));
-        return { successful: true };
-      }
-
-      const res = await fetch(`${endPoints.cart()}/item/${itemId}`, {
-        method: 'DELETE',
-        credentials: 'include',
-      });
-
-      const json = await res.json();
-      if (json.successful) {
-        await getUserCart();
-      }
-      return json;
+      const cart = value.cart.filter((item) => item.cartId !== itemId);
+      writeStoredCart(window.localStorage, cart);
+      setValue((prev) => ({ ...prev, cart }));
+      return { successful: true };
     } catch (error) {
       console.error("Remove from cart error:", error.message);
       return { successful: false, msg: error.message };
@@ -277,22 +255,9 @@ export const MainProvider = ({ children }) => {
 
   const clearCart = async () => {
     try {
-      if (isDemoMode) {
-        const cart = clearDemoCart();
-        setValue((prev) => ({ ...prev, cart }));
-        return { successful: true };
-      }
-
-      const res = await fetch(endPoints.cart(), {
-        method: 'DELETE',
-        credentials: 'include',
-      });
-
-      const json = await res.json();
-      if (json.successful) {
-        setValue((prev) => ({ ...prev, cart: [] }));
-      }
-      return json;
+      writeStoredCart(window.localStorage, []);
+      setValue((prev) => ({ ...prev, cart: [] }));
+      return { successful: true };
     } catch (error) {
       console.error("Clear cart error:", error.message);
       return { successful: false, msg: error.message };
@@ -302,6 +267,10 @@ export const MainProvider = ({ children }) => {
   useEffect(() => {
     getProducts();
   }, []);
+
+  useEffect(() => {
+    getUserCart();
+  }, [getUserCart]);
 
   const contextValue = {
     ...value,

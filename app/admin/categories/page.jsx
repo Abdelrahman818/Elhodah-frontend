@@ -5,6 +5,7 @@ import { Trash2, Edit, Plus, Upload, X } from "lucide-react";
 import { endPoints } from "@/config";
 import { toast } from "react-hot-toast";
 import { getImageUrl } from "@/lib/imageUrl";
+import { adminFetch } from "@/lib/adminFetch";
 
 export default function CategoriesAdmin() {
   const [categories, setCategories] = useState([]);
@@ -24,7 +25,7 @@ export default function CategoriesAdmin() {
   const fetchCategories = async () => {
     try {
       setLoading(true);
-      const res = await fetch(endPoints.categories());
+      const res = await adminFetch(endPoints.categories());
       const json = await res.json();
 
       if (json.successful) {
@@ -71,7 +72,7 @@ export default function CategoriesAdmin() {
         formData.append("image", newImage);
       }
 
-      const res = await fetch(endPoints.categories(), {
+      const res = await adminFetch(endPoints.categories(), {
         method: "POST",
         body: formData,
         credentials: "include",
@@ -121,7 +122,7 @@ export default function CategoriesAdmin() {
         formData.append("image", editingImage);
       }
 
-      const res = await fetch(endPoints.categories(`/${editingId}`), {
+      const res = await adminFetch(endPoints.categories(`/${editingId}`), {
         method: "PATCH",
         body: formData,
         credentials: "include",
@@ -154,7 +155,7 @@ export default function CategoriesAdmin() {
     if (!confirm("Are you sure you want to delete this category?")) return;
 
     try {
-      const res = await fetch(endPoints.categories(`/${id}`), {
+      const res = await adminFetch(endPoints.categories(`/${id}`), {
         method: "DELETE",
         credentials: "include",
       });

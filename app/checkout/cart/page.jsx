@@ -10,7 +10,7 @@ export default function CartPage() {
   const { cart, updateCartQty, removeFromCart, cartLoading } = useMain();
 
   const subtotal = cart.reduce(
-    (sum, item) => sum + (item.salePrice || item.price) * item.quantity,
+    (sum, item) => sum + (item.salePrice ?? item.price) * item.quantity,
     0
   );
 
@@ -48,7 +48,7 @@ export default function CartPage() {
               <div className="bg-white rounded-xl shadow-md p-6">
                 {cart.map((item) => (
                   <div
-                    key={item._id}
+                    key={item.cartId}
                     className="flex flex-col sm:flex-row items-center justify-between gap-4 border-b last:border-b-0 py-4"
                   >
                     <div className="flex items-center gap-4 w-full sm:w-auto">
@@ -74,7 +74,10 @@ export default function CartPage() {
                           )}
                         </div>
                         <p className="text-emerald-700 font-bold mt-2">
-                          {item.salePrice || item.price} جنيه
+                          {item.salePrice ?? item.price} جنيه
+                          {item.stock === false && (
+                            <span className="block text-sm text-red-600">غير متاح حالياً</span>
+                          )}
                         </p>
                       </div>
                     </div>
@@ -83,7 +86,7 @@ export default function CartPage() {
                       {/* Quantity */}
                       <div className="flex items-center gap-2">
                         <button
-                          onClick={() => updateCartQty(item._id, item.quantity - 1)}
+                          onClick={() => updateCartQty(item.cartId, item.quantity - 1)}
                           className="p-1.5 border rounded-lg hover:bg-gray-100 transition disabled:opacity-30"
                           disabled={item.quantity <= 1}
                         >
@@ -93,7 +96,7 @@ export default function CartPage() {
                           {item.quantity}
                         </span>
                         <button
-                          onClick={() => updateCartQty(item._id, item.quantity + 1)}
+                          onClick={() => updateCartQty(item.cartId, item.quantity + 1)}
                           className="p-1.5 border rounded-lg hover:bg-gray-100 transition"
                         >
                           <Plus size={14} />
@@ -102,7 +105,7 @@ export default function CartPage() {
 
                       {/* Remove */}
                       <button
-                        onClick={() => removeFromCart(item._id)}
+                        onClick={() => removeFromCart(item.cartId)}
                         className="text-red-400 hover:text-red-600 p-2 transition"
                         title="حذف"
                       >
@@ -122,7 +125,7 @@ export default function CartPage() {
 
               <div className="space-y-4 mb-6">
                 <div className="flex justify-between text-gray-600">
-                  <span>الإجمالي</span>
+                  <span>المجموع الفرعي التقديري</span>
                   <span>{subtotal} جنيه</span>
                 </div>
 
@@ -133,13 +136,13 @@ export default function CartPage() {
 
                 <div className="flex justify-between text-gray-600">
                   <span>الشحن</span>
-                  <span className="text-green-600 font-medium text-sm">يحسب عند التوصيل</span>
+                  <span className="text-green-600 font-medium text-sm">يحدد بعد اختيار المحافظة</span>
                 </div>
               </div>
 
               <div className="border-t pt-4 flex justify-between font-bold text-xl mb-8">
                 <span>المجموع النهائي</span>
-                <span className="text-emerald-700">{subtotal} جنيه</span>
+                <span className="text-emerald-700">{subtotal} جنيه + رسوم التوصيل</span>
               </div>
 
               <Link

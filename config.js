@@ -20,6 +20,7 @@ export const endPoints = {
   getFeatured: `${BASE_API_URL}/api/products/featured`,
   cart: (id) => `${BASE_API_URL}/api/cart${id ? '/' + id : ''}`,
   orders: `${BASE_API_URL}/api/orders`,
+  shippingRates: `${BASE_API_URL}/api/orders/shipping-rates`,
   myOrders: `${BASE_API_URL}/api/orders/my-orders`,
   trackOrder: (orderId) => `${BASE_API_URL}/api/orders/track/${orderId}`,
   adminStats: `${BASE_API_URL}/api/admin/stats`,
