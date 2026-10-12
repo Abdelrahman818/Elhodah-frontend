@@ -84,6 +84,9 @@ export default function Footer() {
           <p className="text-gray-400 text-sm">
             © {new Date().getFullYear()} جميع الحقوق محفوظة
           </p>
+          <p className="text-gray-300 text-sm mt-2">
+            Powered by Technology Craft
+          </p>
         </div>
 
       </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRef } from "react";
 import { toast } from "react-hot-toast";
 import { endPoints } from "@/config";
 import { useMain } from "@/context/MainContext";
@@ -11,9 +12,10 @@ import { isDemoMode } from "@/lib/demoMode";
 
 export default function CheckoutPage() {
   const { cart, clearCart } = useMain();
-  const { user, isLoggedIn, loading } = useUser();
+  const { user, isLoggedIn, loading, firebaseToken } = useUser();
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const checkoutRequestId = useRef(null);
   const [form, setForm] = useState({
     name: user?.name || "",
     phone: user?.phone || "",
@@ -61,21 +63,24 @@ export default function CheckoutPage() {
 
     setIsSubmitting(true);
     try {
+      if (!checkoutRequestId.current) {
+        const storedRequestId = sessionStorage.getItem("elhoda-checkout-request-id");
+        checkoutRequestId.current = storedRequestId || crypto.randomUUID();
+        sessionStorage.setItem("elhoda-checkout-request-id", checkoutRequestId.current);
+      }
+
       const orderData = {
         name: form.name,
         email: user?.email || "",
         phone: form.phone,
         address: `${form.address}, ${form.city}`,
+        notes: form.notes,
         products: cart.map(item => ({
           product: item.productId,
           quantity: item.quantity,
           color: item.color,
           size: item.size
         })),
-        totalPrice: subtotal,
-        paymentMethod: 'Cash on Delivery',
-        paymentStatus: 'unpaid',
-        orderStatus: 'pending',
       };
 
       if (isDemoMode) {
@@ -89,6 +94,8 @@ export default function CheckoutPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Authorization: `Bearer ${firebaseToken}`,
+          "Idempotency-Key": checkoutRequestId.current,
         },
         credentials: "include",
         body: JSON.stringify(orderData),
@@ -97,6 +104,8 @@ export default function CheckoutPage() {
       const json = await res.json();
       if (json.successful) {
         toast.success("تم إرسال الطلب بنجاح ✅");
+        sessionStorage.removeItem("elhoda-checkout-request-id");
+        checkoutRequestId.current = null;
         await clearCart();
         router.push("/");
       } else {

@@ -1,9 +1,10 @@
 "use client";
 
-import { endPoints, BASE_API_URL } from "@/config";
+import { endPoints } from "@/config";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fetchDemoCategories, getDemoImageSrc, isDemoMode } from "@/lib/demoMode";
+import { getImageUrl } from "@/lib/imageUrl";
 
 export default function Categories() {
   const [categories, setCategories] = useState([]);
@@ -11,21 +12,27 @@ export default function Categories() {
   const fetchCategories = async () => {
     try {
       if (isDemoMode) {
-        const demoCategories = await fetchDemoCategories();
-        setCategories(demoCategories);
-        return;
+        return await fetchDemoCategories();
       }
 
       const res = await fetch(endPoints.categories());
       const json = await res.json();
-      setCategories(json.data);
+      return json.data;
     } catch (error) {
       console.error(error.message);
+      return [];
     }
   };
 
   useEffect(() => {
-    fetchCategories();
+    let active = true;
+    fetchCategories().then((result) => {
+      if (active) setCategories(result);
+    });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (
@@ -42,7 +49,7 @@ export default function Categories() {
             className="relative group overflow-hidden rounded-lg shadow-lg cursor-pointer"
           >
             <img
-              src={isDemoMode ? getDemoImageSrc(cat.imgUrl) : `${BASE_API_URL}${cat.imgUrl}`}
+              src={isDemoMode ? getDemoImageSrc(cat.imgUrl) : getImageUrl(cat.imgUrl, 480)}
               alt={cat.name}
               className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300"
               onError={(e) => { e.target.src = "https://placehold.co/400x300?text=" + cat.name }}

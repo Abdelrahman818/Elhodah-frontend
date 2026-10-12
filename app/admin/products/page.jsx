@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from "react";
 import { Trash2, Edit, Plus, Upload, X } from "lucide-react";
-import { endPoints, BASE_API_URL } from "@/config";
+import { endPoints } from "@/config";
 import { toast } from "react-hot-toast";
+import { getImageUrl } from "@/lib/imageUrl";
 
 export default function ProductsAdmin() {
   const [products, setProducts] = useState([]);
@@ -27,6 +28,8 @@ export default function ProductsAdmin() {
   const [editingProduct, setEditingProduct] = useState(null);
   const [editingImages, setEditingImages] = useState([]);
   const [editingImagesPreview, setEditingImagesPreview] = useState([]);
+  const [replacementImage, setReplacementImage] = useState(null);
+  const [replacementImageIndex, setReplacementImageIndex] = useState(null);
 
   // Fetch products and categories
   const fetchData = async () => {
@@ -84,6 +87,7 @@ export default function ProductsAdmin() {
   };
 
   const removeEditingImage = (index) => {
+    URL.revokeObjectURL(editingImagesPreview[index]);
     const updatedImages = [...editingImages];
     updatedImages.splice(index, 1);
     setEditingImages(updatedImages);
@@ -91,6 +95,49 @@ export default function ProductsAdmin() {
     const updatedPreviews = [...editingImagesPreview];
     updatedPreviews.splice(index, 1);
     setEditingImagesPreview(updatedPreviews);
+  };
+
+  const handleReplacementImageChange = (event, index) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      setReplacementImage(file);
+      setReplacementImageIndex(index);
+    }
+  };
+
+  const handleDeleteImage = async (productId, index) => {
+    if (!confirm("Are you sure you want to delete this product image?")) return;
+
+    try {
+      const response = await fetch(`${endPoints.products}/${productId}/images/${index}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      const json = await response.json();
+      if (!json.successful) {
+        toast.error(json.msg || "Failed to delete product image");
+        return;
+      }
+
+      setProducts((current) => current.map((product) => (
+        product._id === productId ? json.data : product
+      )));
+      if (editingId === productId) {
+        setEditingProduct((current) => ({ ...current, ...json.data }));
+        if (replacementImageIndex === index) {
+          setReplacementImage(null);
+          setReplacementImageIndex(null);
+        } else if (replacementImageIndex > index) {
+          setReplacementImageIndex(replacementImageIndex - 1);
+        }
+      }
+      toast.success(json.cleanupPending
+        ? "Image removed; Cloudinary cleanup is pending"
+        : "Image deleted successfully");
+    } catch (err) {
+      console.error(err);
+      toast.error("An error occurred");
+    }
   };
 
   // Add Product
@@ -160,14 +207,19 @@ export default function ProductsAdmin() {
     });
     setEditingImages([]);
     setEditingImagesPreview([]);
+    setReplacementImage(null);
+    setReplacementImageIndex(null);
   };
 
   // Cancel Editing
   const handleCancelEdit = () => {
+    editingImagesPreview.forEach((preview) => URL.revokeObjectURL(preview));
     setEditingId(null);
     setEditingProduct(null);
     setEditingImages([]);
     setEditingImagesPreview([]);
+    setReplacementImage(null);
+    setReplacementImageIndex(null);
   };
 
   // Update Product
@@ -187,6 +239,10 @@ export default function ProductsAdmin() {
       formData.append("sizes", JSON.stringify(sizesArray));
       formData.append("colors", JSON.stringify(colorsArray));
 
+      if (replacementImage) {
+        formData.append("replaceImageIndex", replacementImageIndex);
+        formData.append("images", replacementImage);
+      }
       editingImages.forEach((image) => {
         formData.append("images", image);
       });
@@ -202,7 +258,9 @@ export default function ProductsAdmin() {
       if (json.successful) {
         handleCancelEdit();
         fetchData(); // Refresh list
-        toast.success("Product updated successfully");
+        toast.success(json.cleanupPending
+          ? "Product updated; Cloudinary cleanup is pending"
+          : "Product updated successfully");
       } else {
         toast.error(json.msg || "Failed to update product");
       }
@@ -226,7 +284,9 @@ export default function ProductsAdmin() {
 
       if (json.successful) {
         setProducts(products.filter((p) => p._id !== id));
-        toast.success("Product deleted successfully");
+        toast.success(json.cleanupPending
+          ? "Product deleted; Cloudinary cleanup is pending"
+          : "Product deleted successfully");
       } else {
         toast.error(json.msg || "Failed to delete product");
       }
@@ -309,7 +369,7 @@ export default function ProductsAdmin() {
               type="file"
               id="new-prod-images"
               className="hidden"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
               multiple
               onChange={(e) => handleImageChange(e, false)}
             />
@@ -370,7 +430,7 @@ export default function ProductsAdmin() {
                 <td className="py-2 px-4">
                   {prod.images && prod.images.length > 0 ? (
                     <img
-                      src={`${BASE_API_URL}${prod.images[0]}`}
+                      src={getImageUrl(prod.images[0], 96)}
                       alt={prod.title}
                       className="w-12 h-12 object-cover rounded-lg border"
                       onError={(e) => { e.target.src = "https://placehold.co/100x100?text=No+Image" }}
@@ -449,15 +509,47 @@ export default function ProductsAdmin() {
                         <input
                           type="file"
                           multiple
-                          accept="image/*"
+                          accept="image/jpeg,image/png,image/webp"
                           onChange={(e) => handleImageChange(e, true)}
                           className="text-xs w-full"
                         />
                         {editingImagesPreview.length > 0 && (
                           <div className="flex gap-1 mt-1 overflow-x-auto">
                             {editingImagesPreview.map((src, idx) => (
-                              <img key={idx} src={src} className="w-8 h-8 object-cover rounded border" />
+                              <img key={idx} src={src} alt={`New product image ${idx + 1}`} className="w-8 h-8 object-cover rounded border" />
                             ))}
+                          </div>
+                        )}
+                        {editingProduct.images?.length > 0 && (
+                          <div className="mt-2">
+                            <label className="text-xs font-semibold block mb-1">الصور الحالية:</label>
+                            <div className="flex gap-2 overflow-x-auto pb-1">
+                              {editingProduct.images.map((image, index) => (
+                                <div key={`${image}-${index}`} className="flex flex-col items-center gap-1 shrink-0">
+                                  <img
+                                    src={getImageUrl(image, 96)}
+                                    alt={`${editingProduct.title} ${index + 1}`}
+                                    className="w-12 h-12 object-cover rounded border"
+                                  />
+                                  <label className="text-[10px] text-emerald-700 cursor-pointer">
+                                    {replacementImageIndex === index ? "جاهز للاستبدال" : "استبدال"}
+                                    <input
+                                      type="file"
+                                      accept="image/jpeg,image/png,image/webp"
+                                      className="hidden"
+                                      onChange={(event) => handleReplacementImageChange(event, index)}
+                                    />
+                                  </label>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteImage(prod._id, index)}
+                                    className="text-red-600 text-[10px]"
+                                  >
+                                    حذف
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
                           </div>
                         )}
                       </div>

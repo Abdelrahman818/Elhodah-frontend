@@ -5,9 +5,10 @@ import { useState, useEffect } from "react";
 import { ShoppingCart, Heart, Loader2 } from "lucide-react";
 import { useMain } from "@/context/MainContext";
 import { useUser } from "@/context/UserContext";
-import { endPoints, BASE_API_URL } from "@/config";
+import { endPoints } from "@/config";
 import { toast } from "react-hot-toast";
 import { fetchDemoProduct, getDemoImageSrc, isDemoMode } from "@/lib/demoMode";
+import { getImageUrl } from "@/lib/imageUrl";
 
 export default function ItemPage() {
   const { id } = useParams();
@@ -200,7 +201,7 @@ export default function ItemPage() {
         {/* Image */}
         <div className="bg-white rounded-xl shadow-md overflow-hidden flex items-center justify-center min-h-[400px]">
           <img
-            src={product.images && product.images.length > 0 ? (isDemoMode ? getDemoImageSrc(product.images) : `${BASE_API_URL}${product.images[0]}`) : "https://placehold.co/600x600?text=" + product.title}
+            src={product.images && product.images.length > 0 ? (isDemoMode ? getDemoImageSrc(product.images) : getImageUrl(product.images[0], 1200)) : "https://placehold.co/600x600?text=" + product.title}
             alt={product.title}
             className="w-full h-full object-cover"
             onError={(e) => { e.target.src = "https://placehold.co/600x600?text=" + product.title }}

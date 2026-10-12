@@ -7,6 +7,7 @@ import { useMain } from "@/context/MainContext";
 import { useUser } from "@/context/UserContext";
 import Link from "next/link";
 import { getDemoImageSrc, isDemoMode } from "@/lib/demoMode";
+import { getImageUrl } from "@/lib/imageUrl";
 
 export default function FavPage() {
   const router = useRouter();
@@ -83,7 +84,7 @@ export default function FavPage() {
                     <img
                       src={
                         product.images && product.images[0]
-                          ? (isDemoMode ? getDemoImageSrc(product.images) : `http://localhost:8080/${product.images[0]}`)
+                          ? (isDemoMode ? getDemoImageSrc(product.images) : getImageUrl(product.images[0], 480))
                           : "/logo.png"
                       }
                       alt={product.title || "Product"}
@@ -118,4 +119,3 @@ export default function FavPage() {
     </main>
   );
 }
-

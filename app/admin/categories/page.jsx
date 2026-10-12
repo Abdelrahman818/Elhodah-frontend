@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from "react";
 import { Trash2, Edit, Plus, Upload, X } from "lucide-react";
-import { endPoints, BASE_API_URL } from "@/config";
+import { endPoints } from "@/config";
 import { toast } from "react-hot-toast";
+import { getImageUrl } from "@/lib/imageUrl";
 
 export default function CategoriesAdmin() {
   const [categories, setCategories] = useState([]);
@@ -136,7 +137,9 @@ export default function CategoriesAdmin() {
         );
         handleCancelEdit();
         fetchCategories(); // Refresh to ensure data consistency
-        toast.success("Category updated successfully");
+        toast.success(json.cleanupPending
+          ? "Category updated; Cloudinary cleanup is pending"
+          : "Category updated successfully");
       } else {
         toast.error(json.msg || "Failed to update category");
       }
@@ -160,7 +163,9 @@ export default function CategoriesAdmin() {
 
       if (json.successful) {
         setCategories(categories.filter((cat) => cat._id !== id));
-        toast.success("Category deleted successfully");
+        toast.success(json.cleanupPending
+          ? "Category deleted; Cloudinary cleanup is pending"
+          : "Category deleted successfully");
       } else {
         toast.error(json.msg || "Failed to delete category");
       }
@@ -193,7 +198,7 @@ export default function CategoriesAdmin() {
                 type="file"
                 id="new-cat-image"
                 className="hidden"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 onChange={(e) => handleImageChange(e, false)}
               />
               <label
@@ -245,7 +250,7 @@ export default function CategoriesAdmin() {
                     <div className="flex flex-col gap-2">
                       <div className="relative w-16 h-16">
                         <img
-                          src={editingImagePreview || (cat.imgUrl ? `${BASE_API_URL}${cat.imgUrl}` : "/placeholder.png")}
+                          src={editingImagePreview || (cat.imgUrl ? getImageUrl(cat.imgUrl, 96) : "/placeholder.png")}
                           alt={cat.name}
                           className="w-16 h-16 object-cover rounded-lg border"
                         />
@@ -254,7 +259,7 @@ export default function CategoriesAdmin() {
                         type="file"
                         id={`edit-cat-image-${cat._id}`}
                         className="hidden"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/webp"
                         onChange={(e) => handleImageChange(e, true)}
                       />
                       <label
@@ -266,7 +271,7 @@ export default function CategoriesAdmin() {
                     </div>
                   ) : (
                     <img
-                      src={cat.imgUrl ? `${BASE_API_URL}${cat.imgUrl}` : "/placeholder.png"}
+                      src={cat.imgUrl ? getImageUrl(cat.imgUrl, 96) : "/placeholder.png"}
                       alt={cat.name}
                       className="w-12 h-12 object-cover rounded-lg border"
                       onError={(e) => { e.target.src = "https://placehold.co/100x100?text=No+Image" }}

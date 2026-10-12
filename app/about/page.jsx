@@ -1,5 +1,6 @@
 'use client'
 
+import Link from "next/link";
 import Lottie from "lottie-react";
 import aboutLottie from "@/animations/about.json";
 
@@ -98,12 +99,12 @@ export default function AboutPage() {
         <p className="mb-8 text-emerald-200">
           اكتشف أحدث المنتجات واختر ستايلك الآن
         </p>
-        <a
+        <Link
           href="/shop"
           className="inline-block bg-white text-emerald-700 font-semibold px-8 py-3 rounded-full hover:bg-gray-100 transition"
         >
           تسوق الآن
-        </a>
+        </Link>
       </section>
     </main>
   );

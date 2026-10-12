@@ -3,23 +3,47 @@
 import { useState } from "react";
 import { PackageCheck, Truck, Clock, MapPin } from "lucide-react";
 import { fetchDemoOrder, isDemoMode } from "@/lib/demoMode";
+import { endPoints } from "@/config";
+import { useUser } from "@/context/UserContext";
+import Link from "next/link";
 
 export default function TrackOrderPage() {
+  const { firebaseToken, isLoggedIn, loading } = useUser();
   const [orderId, setOrderId] = useState("");
   const [showResult, setShowResult] = useState(false);
   const [order, setOrder] = useState(null);
   const [error, setError] = useState("");
+  const [isSearching, setIsSearching] = useState(false);
 
-  const handleTrack = async () => {
-    if (!orderId) return;
+  const handleTrack = async (event) => {
+    event.preventDefault();
+    if (!orderId || isSearching) return;
+    setIsSearching(true);
+    setOrder(null);
+    setError("");
 
-    if (isDemoMode) {
-      const demoOrder = await fetchDemoOrder(orderId);
-      setOrder(demoOrder);
-      setError(demoOrder ? "" : "Order not found. Try 4012, 4013, or 4014.");
+    try {
+      if (isDemoMode) {
+        const demoOrder = await fetchDemoOrder(orderId);
+        setOrder(demoOrder);
+        if (!demoOrder) setError("Order not found. Try 4012, 4013, or 4014.");
+      } else {
+        const response = await fetch(`${endPoints.orders}/track/${encodeURIComponent(orderId)}`, {
+          headers: { Authorization: `Bearer ${firebaseToken}` },
+        });
+        const result = await response.json();
+        if (!response.ok || !result.successful) {
+          setError(result.msg || "Unable to find that order.");
+        } else {
+          setOrder(result.data);
+        }
+      }
+    } catch {
+      setError("Unable to retrieve the order right now. Please try again.");
+    } finally {
+      setShowResult(true);
+      setIsSearching(false);
     }
-
-    setShowResult(true);
   };
 
   const activeStep = order?.orderStatus === "completed"
@@ -39,23 +63,38 @@ export default function TrackOrderPage() {
 
       <section className="max-w-xl mx-auto px-4 py-12">
         <div className="bg-white p-6 rounded-xl shadow-md">
-          <label className="block mb-2 text-gray-700 font-medium">
-            Order Number
-          </label>
-          <input
-            type="text"
-            placeholder={isDemoMode ? "Try 4012, 4013, or 4014" : "Enter order number"}
-            value={orderId}
-            onChange={(e) => setOrderId(e.target.value)}
-            className="w-full border border-gray-300 rounded-lg px-4 py-2 mb-4 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-          />
-
-          <button
-            onClick={handleTrack}
-            className="w-full bg-emerald-700 text-white py-2 rounded-lg hover:bg-emerald-800 transition cursor-pointer"
-          >
-            Track Order
-          </button>
+          {loading ? (
+            <p className="text-center text-gray-600">Loading account…</p>
+          ) : !isDemoMode && !isLoggedIn ? (
+            <div className="text-center">
+              <p className="mb-4 text-gray-700">Sign in to securely track your orders.</p>
+              <Link href="/auth/login" className="text-emerald-700 hover:underline">
+                Sign in
+              </Link>
+            </div>
+          ) : (
+            <form onSubmit={handleTrack}>
+              <label htmlFor="order-number" className="block mb-2 text-gray-700 font-medium">
+                Order Number
+              </label>
+              <input
+                id="order-number"
+                type="text"
+                inputMode="numeric"
+                placeholder={isDemoMode ? "Try 4012, 4013, or 4014" : "Enter order number"}
+                value={orderId}
+                onChange={(e) => setOrderId(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg px-4 py-2 mb-4 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              />
+              <button
+                type="submit"
+                disabled={isSearching}
+                className="w-full bg-emerald-700 text-white py-2 rounded-lg hover:bg-emerald-800 transition cursor-pointer disabled:opacity-50"
+              >
+                {isSearching ? "Searching…" : "Track Order"}
+              </button>
+            </form>
+          )}
         </div>
       </section>
 

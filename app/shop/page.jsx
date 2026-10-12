@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { endPoints, BASE_API_URL } from "@/config";
+import { endPoints } from "@/config";
 import { Loader2 } from "lucide-react";
+import { getImageUrl } from "@/lib/imageUrl";
 import {
   fetchDemoCategories,
   fetchDemoProducts,
@@ -119,7 +120,7 @@ export default function ShopPage() {
                 className="bg-white rounded-xl shadow-md overflow-hidden cursor-pointer group hover:shadow-lg transition"
               >
                 <img
-                  src={product.images && product.images.length > 0 ? (isDemoMode ? getDemoImageSrc(product.images) : `${BASE_API_URL}${product.images[0]}`) : "https://placehold.co/400x300?text=" + product.title}
+                  src={product.images && product.images.length > 0 ? (isDemoMode ? getDemoImageSrc(product.images) : getImageUrl(product.images[0], 480)) : "https://placehold.co/400x300?text=" + product.title}
                   alt={product.title}
                   className="w-full h-48 sm:h-56 md:h-64 object-cover group-hover:scale-105 transition-transform duration-300"
                   onError={(e) => { e.target.src = "https://placehold.co/400x300?text=" + product.title }}
