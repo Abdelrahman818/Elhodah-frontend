@@ -22,7 +22,7 @@ export const endPoints = {
   orders: `${BASE_API_URL}/api/orders`,
   shippingRates: `${BASE_API_URL}/api/orders/shipping-rates`,
   myOrders: `${BASE_API_URL}/api/orders/my-orders`,
-  trackOrder: (orderId) => `${BASE_API_URL}/api/orders/track/${orderId}`,
+  trackOrder: (orderId) => `${BASE_API_URL}/api/orders/track/${encodeURIComponent(orderId)}`,
   adminStats: `${BASE_API_URL}/api/admin/stats`,
   fav: `${BASE_API_URL}/api/fav`,
   dashboard: `${BASE_API_URL}/api/dashboard`,

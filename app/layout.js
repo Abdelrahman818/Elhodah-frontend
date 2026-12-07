@@ -11,7 +11,7 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="ar" dir="rtl">
       <body>
         <Toaster position="top-center" reverseOrder={false} />
         <UserProvider>

@@ -6,10 +6,12 @@ import { toast } from "react-hot-toast";
 import { useRouter } from "next/navigation";
 import { endPoints } from "@/config";
 import { useMain } from "@/context/MainContext";
-import { clearStoredCartAfterOrder } from "@/lib/cartStorage.mjs";
+import { auth } from "@/firebaseConfig";
+import { useUser } from "@/context/UserContext";
 
 export default function CheckoutPage() {
-  const { cart, clearCart } = useMain();
+  const { cart, clearCart, cartError, cartLoading } = useMain();
+  const { user, firebaseToken, loading: authLoading } = useUser();
   const router = useRouter();
   const [form, setForm] = useState({
     name: "",
@@ -24,10 +26,28 @@ export default function CheckoutPage() {
   const [quoteError, setQuoteError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const checkoutRequestId = useRef(null);
+  const orderSubmitted = useRef(false);
 
   useEffect(() => {
-    if (!cart.length) router.replace("/checkout/cart");
-  }, [cart.length, router]);
+    if (!authLoading && (!user || !firebaseToken)) {
+      router.replace(`/auth/login?redirect=${encodeURIComponent("/checkout/confirm")}`);
+    }
+  }, [authLoading, firebaseToken, router, user]);
+
+  useEffect(() => {
+    if (
+      !authLoading &&
+      user &&
+      firebaseToken &&
+      !cartLoading &&
+      !cartError &&
+      !cart.length &&
+      !isSubmitting &&
+      !orderSubmitted.current
+    ) {
+      router.replace("/checkout/cart");
+    }
+  }, [authLoading, cart.length, cartError, cartLoading, firebaseToken, isSubmitting, router, user]);
 
   useEffect(() => {
     let active = true;
@@ -88,7 +108,15 @@ export default function CheckoutPage() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (isSubmitting || loadingQuote || quoteError || productsUnavailable || !selectedRate) return;
+    if (
+      isSubmitting ||
+      cartLoading ||
+      cartError ||
+      loadingQuote ||
+      quoteError ||
+      productsUnavailable ||
+      !selectedRate
+    ) return;
     if (!cart.length) {
       toast.error("سلة التسوق فارغة");
       return;
@@ -96,17 +124,29 @@ export default function CheckoutPage() {
 
     setIsSubmitting(true);
     try {
-      if (!checkoutRequestId.current) {
-        const storedRequestId = sessionStorage.getItem("elhoda-checkout-request-id");
-        checkoutRequestId.current = storedRequestId || crypto.randomUUID();
-        sessionStorage.setItem("elhoda-checkout-request-id", checkoutRequestId.current);
+      const currentUser = auth.currentUser;
+      if (!currentUser) {
+        router.replace(`/auth/login?redirect=${encodeURIComponent("/checkout/confirm")}`);
+        return;
+      }
+      const idToken = await currentUser.getIdToken();
+      const requestStorageKey = `elhoda-checkout-request-id-${currentUser.uid}`;
+
+      if (!checkoutRequestId.current || checkoutRequestId.current.userId !== currentUser.uid) {
+        const storedRequestId = sessionStorage.getItem(requestStorageKey);
+        checkoutRequestId.current = {
+          userId: currentUser.uid,
+          key: storedRequestId || crypto.randomUUID(),
+        };
+        sessionStorage.setItem(requestStorageKey, checkoutRequestId.current.key);
       }
 
       const response = await fetch(endPoints.orders, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Idempotency-Key": checkoutRequestId.current,
+          "Idempotency-Key": checkoutRequestId.current.key,
+          Authorization: `Bearer ${idToken}`,
         },
         body: JSON.stringify({
           name: form.name,
@@ -128,11 +168,15 @@ export default function CheckoutPage() {
         return;
       }
 
-      clearStoredCartAfterOrder(window.localStorage, result);
-      await clearCart();
-      sessionStorage.removeItem("elhoda-checkout-request-id");
+      orderSubmitted.current = true;
+      const clearResult = await clearCart();
+      if (!clearResult.successful) {
+        console.error("Cart cleanup after successful order failed:", clearResult.msg);
+      }
+      sessionStorage.removeItem(requestStorageKey);
       checkoutRequestId.current = null;
-      router.push(`/checkout/success/${encodeURIComponent(result.data.orderId)}`);
+      const orderReference = result.data.orderNumber || result.data.orderId;
+      router.push(`/track?orderId=${encodeURIComponent(orderReference)}`);
     } catch (error) {
       console.error("Submit order error:", error);
       toast.error("حدث خطأ أثناء إرسال الطلب. يمكنك إعادة المحاولة بأمان.");
@@ -146,6 +190,11 @@ export default function CheckoutPage() {
       <div className="max-w-6xl mx-auto px-4">
         <h1 className="text-4xl font-bold mb-10 text-center">إتمام الطلب</h1>
 
+        {cartError && (
+          <p role="alert" className="mb-6 rounded-lg bg-red-50 p-4 text-red-700">
+            {cartError}
+          </p>
+        )}
         {quoteError && (
           <p role="alert" className="mb-6 rounded-lg bg-red-50 p-4 text-red-700">
             {quoteError}

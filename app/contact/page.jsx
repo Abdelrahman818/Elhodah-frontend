@@ -3,11 +3,13 @@
 import { Mail, Phone, MapPin } from "lucide-react";
 import { useState } from "react";
 import toast from "react-hot-toast";
+import { endPoints } from "@/config";
 
 export default function ContactPage() {
   const [formData, setFormData] = useState({
     fullName: "",
     email: "",
+    subject: "",
     message: "",
   });
   const [isLoading, setIsLoading] = useState(false);
@@ -20,15 +22,36 @@ export default function ContactPage() {
     }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isLoading) return;
     setIsLoading(true);
 
-    setTimeout(() => {
+    try {
+      const response = await fetch(endPoints.contact, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: formData.fullName,
+          email: formData.email,
+          subj: formData.subject,
+          msg: formData.message,
+          isLoggedIn: false,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.successful) {
+        throw new Error(result.msg || "تعذر إرسال الرسالة. حاول مرة أخرى.");
+      }
+
       toast.success("شكراً! سنتواصل معك قريباً 🎉");
-      setFormData({ fullName: "", email: "", message: "" });
+      setFormData({ fullName: "", email: "", subject: "", message: "" });
+    } catch (error) {
+      console.error("Contact form submission failed:", error);
+      toast.error(error.message || "تعذر إرسال الرسالة. حاول مرة أخرى.");
+    } finally {
       setIsLoading(false);
-    }, 800);
+    }
   };
 
   return (
@@ -85,6 +108,8 @@ export default function ContactPage() {
               name="fullName"
               value={formData.fullName}
               onChange={handleChange}
+              maxLength={120}
+              autoComplete="name"
             />
             <Input 
               label="البريد الإلكتروني" 
@@ -92,12 +117,22 @@ export default function ContactPage() {
               name="email"
               value={formData.email}
               onChange={handleChange}
+              maxLength={254}
+              autoComplete="email"
+            />
+            <Input
+              label="الموضوع"
+              name="subject"
+              value={formData.subject}
+              onChange={handleChange}
+              maxLength={200}
             />
             <Textarea 
               label="رسالتك"
               name="message"
               value={formData.message}
               onChange={handleChange}
+              maxLength={5000}
             />
 
             <button
@@ -115,17 +150,20 @@ export default function ContactPage() {
   );
 }
 
-function Input({ label, type = "text", name, value, onChange }) {
+function Input({ label, type = "text", name, value, onChange, maxLength, autoComplete }) {
   return (
     <div className="flex flex-col">
-      <label className="mb-1 text-sm font-medium text-gray-700">
+      <label htmlFor={name} className="mb-1 text-sm font-medium text-gray-700">
         {label}
       </label>
       <input
+        id={name}
         type={type}
         name={name}
         value={value}
         onChange={onChange}
+        maxLength={maxLength}
+        autoComplete={autoComplete}
         className="border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-600"
         required
       />
@@ -133,17 +171,19 @@ function Input({ label, type = "text", name, value, onChange }) {
   );
 }
 
-function Textarea({ label, name, value, onChange }) {
+function Textarea({ label, name, value, onChange, maxLength = 5000 }) {
   return (
     <div className="flex flex-col">
-      <label className="mb-1 text-sm font-medium text-gray-700">
+      <label htmlFor={name} className="mb-1 text-sm font-medium text-gray-700">
         {label}
       </label>
       <textarea
+        id={name}
         rows="4"
         name={name}
         value={value}
         onChange={onChange}
+        maxLength={maxLength}
         className="border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-600"
         required
       ></textarea>

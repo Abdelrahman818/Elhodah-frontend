@@ -3,12 +3,37 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
-import { ShoppingBag, Menu } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CircleHelp,
+  FileText,
+  Home,
+  LogIn,
+  Mail,
+  Menu,
+  ShoppingBag,
+  Store,
+  UserPlus,
+  UsersRound,
+  X,
+} from "lucide-react";
 import { useMain } from "@/context/MainContext";
+import { useUser } from "@/context/UserContext";
+
+const menuLinks = [
+  { href: "/", label: "الرئيسية", Icon: Home },
+  { href: "/shop", label: "المتجر", Icon: Store },
+  { href: "/about", label: "من نحن", Icon: UsersRound },
+  { href: "/contact", label: "تواصل معنا", Icon: Mail },
+  { href: "/ourTerms", label: "الشروط والأحكام", Icon: FileText },
+  { href: "/help", label: "المساعدة", Icon: CircleHelp },
+];
 
 export default function Header({ bg = "" }) {
   const [open, setOpen] = useState(false);
   const { cart } = useMain();
+  const { user, loading: userLoading } = useUser();
 
   return (
     <header className={`header ${bg}`}>
@@ -37,6 +62,7 @@ export default function Header({ bg = "" }) {
         <div className="actions">
           <Link
             href="/checkout/cart"
+            aria-label="سلة المشتريات"
             className="icon-btn relative"
           >
             <ShoppingBag size={22} />
@@ -47,21 +73,55 @@ export default function Header({ bg = "" }) {
             )}
           </Link>
 
-          <button className="menu-btn" onClick={() => setOpen(!open)}>
-            <Menu size={26} />
-          </button>
+          {!userLoading && !user && (
+            <Link href="/auth/login?redirect=%2Fshop" className="login-btn">
+              دخول / إنشاء حساب
+              <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          )}
+
+          <div className="more-menu">
+            <button
+              type="button"
+              className={`menu-btn${open ? " is-open" : ""}`}
+              aria-label={open ? "إغلاق قائمة المزيد" : "فتح قائمة المزيد"}
+              aria-expanded={open}
+              aria-controls="header-more-menu"
+              onClick={() => setOpen((isOpen) => !isOpen)}
+            >
+              <span className="menu-btn-icon">
+                {open ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+              </span>
+              <span className="menu-btn-label">المزيد</span>
+            </button>
+            {open && (
+              <nav id="header-more-menu" className="mobile-menu" aria-label="المزيد">
+                <div className="mobile-menu-links">
+                  {menuLinks.map(({ href, label, Icon }) => (
+                    <Link key={href} href={href} className="menu-link" onClick={() => setOpen(false)}>
+                      <Icon size={18} aria-hidden="true" />
+                      <span>{label}</span>
+                      <ArrowLeft size={15} className="menu-link-arrow" aria-hidden="true" />
+                    </Link>
+                  ))}
+                </div>
+                {!userLoading && !user && (
+                  <div className="mobile-menu-auth">
+                    <Link href="/auth/login" onClick={() => setOpen(false)}>
+                      <LogIn size={17} aria-hidden="true" />
+                      تسجيل الدخول
+                    </Link>
+                    <Link href="/auth/register" onClick={() => setOpen(false)}>
+                      <UserPlus size={17} aria-hidden="true" />
+                      إنشاء حساب
+                    </Link>
+                  </div>
+                )}
+              </nav>
+            )}
+          </div>
         </div>
       </div>
-
-      {/* Mobile Menu */}
-      {open && (
-        <div className="mobile-menu">
-          <Link href="/" onClick={() => setOpen(false)}>الرئيسية</Link>
-          <Link href="/shop" onClick={() => setOpen(false)}>المتجر</Link>
-          <Link href="/about" onClick={() => setOpen(false)}>من نحن</Link>
-          <Link href="/contact" onClick={() => setOpen(false)}>تواصل معنا</Link>
-        </div>
-      )}
     </header>
   );
 }

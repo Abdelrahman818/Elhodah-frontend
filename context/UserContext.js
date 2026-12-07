@@ -4,12 +4,6 @@ import { endPoints } from "@/config";
 import { createContext, useContext, useState, useEffect } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth } from "../firebaseConfig";
-import {
-  fetchDemoUsers,
-  getStoredDemoUserId,
-  isDemoMode,
-  logoutDemoUser,
-} from "@/lib/demoMode";
 
 const UserContext = createContext(undefined);
 
@@ -32,42 +26,22 @@ export const UserProvider = ({ children }) => {
       const json = await res.json();
       if (json.successful) {
         setUser(json.data);
+        return json.data;
       } else {
         setUser(null);
+        return null;
       }
     } catch (err) {
       setError(err.message);
       setUser(null);
       console.error("Fetch user error:", err);
+      return null;
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (isDemoMode) {
-      const loadDemoUser = async () => {
-        try {
-          const demoUserId = getStoredDemoUserId();
-          if (!demoUserId) {
-            setUser(null);
-            return;
-          }
-
-          const users = await fetchDemoUsers();
-          setUser(users.find((demoUser) => demoUser.id === demoUserId) || null);
-        } catch (err) {
-          setError(err.message);
-          setUser(null);
-        } finally {
-          setLoading(false);
-        }
-      };
-
-      loadDemoUser();
-      return;
-    }
-
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
         try {
@@ -91,13 +65,6 @@ export const UserProvider = ({ children }) => {
   }, []);
 
   const logout = async () => {
-    if (isDemoMode) {
-      logoutDemoUser();
-      setUser(null);
-      setFirebaseToken(null);
-      return;
-    }
-
     try {
       await signOut(auth);
       // Optional: Inform backend to clear any remaining cookies if needed
@@ -113,15 +80,10 @@ export const UserProvider = ({ children }) => {
     error,
     isLoggedIn: !!user,
     firebaseToken,
-    refreshUser: async () => {
-      if (isDemoMode) {
-        const demoUserId = getStoredDemoUserId();
-        const users = await fetchDemoUsers();
-        setUser(users.find((demoUser) => demoUser.id === demoUserId) || null);
-        return;
-      }
-
-      return firebaseToken && getUserData(firebaseToken);
+    refreshUser: async (token = firebaseToken) => {
+      if (!token) return null;
+      setFirebaseToken(token);
+      return getUserData(token);
     },
     logout,
   };

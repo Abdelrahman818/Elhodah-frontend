@@ -1,145 +1,155 @@
-'use client';
+"use client";
 
-import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { auth } from "@/firebaseConfig";
 import { endPoints } from "@/config";
-import {
-  addDemoFav,
-  fetchDemoProducts,
-  getDemoFavs,
-  isDemoMode,
-  removeDemoFav,
-} from "@/lib/demoMode";
-import {
-  createCartItem,
-  readStoredCart,
-  reconcileCart,
-  writeStoredCart,
-} from "@/lib/cartStorage.mjs";
+import { useUser } from "@/context/UserContext";
+import { fetchDemoProducts, isDemoMode } from "@/lib/demoMode";
+import { clearLegacyElhodaLocalStorage } from "@/lib/legacyStorage.mjs";
 
 const MainContext = createContext(undefined);
 
+async function getAuthHeaders(extraHeaders = {}) {
+  const firebaseUser = auth.currentUser;
+  if (!firebaseUser) {
+    throw new Error("يرجى تسجيل الدخول لحفظ السلة والمفضلة في حسابك.");
+  }
+
+  return {
+    ...extraHeaders,
+    Authorization: `Bearer ${await firebaseUser.getIdToken()}`,
+  };
+}
+
+async function readApiResponse(response, fallbackMessage) {
+  const result = await response.json();
+  if (!response.ok || !result.successful) {
+    throw new Error(result.msg || fallbackMessage);
+  }
+  return result;
+}
+
+function normalizeCartItem(item) {
+  return {
+    ...item,
+    cartId: String(item._id),
+    productId: String(item.productId?._id || item.productId),
+    quantity: Number(item.quantity),
+    color: item.color || null,
+    size: item.size || null,
+  };
+}
+
 export const MainProvider = ({ children }) => {
+  const { user, loading: userLoading } = useUser();
+  const cartRequestId = useRef(0);
+  const favRequestId = useRef(0);
   const [value, setValue] = useState({
     products: [],
     loading: true,
     error: null,
     favs: [],
     favLoading: false,
+    favError: null,
     cart: [],
-    cartLoading: false,
+    cartLoading: true,
+    cartError: null,
   });
 
-  const getProducts = async () => {
+  const getProducts = useCallback(async () => {
     try {
-      setValue((prev) => ({ ...prev, loading: true }));
+      setValue((previous) => ({ ...previous, loading: true }));
       if (isDemoMode) {
         const products = await fetchDemoProducts();
-        setValue((prev) => {
-          const cart = reconcileCart(prev.cart, products);
-          writeStoredCart(window.localStorage, cart);
-          return {
-            ...prev,
-            products,
-            cart,
-            loading: false,
-            error: null,
-          };
-        });
+        setValue((previous) => ({ ...previous, products, loading: false, error: null }));
         return;
       }
 
-      const res = await fetch(endPoints.products);
-
-      if (!res.ok) {
-        throw new Error("Failed to fetch products");
-      }
-
-      const json = await res.json();
-      const products = Array.isArray(json.data) ? json.data : [];
-      setValue((prev) => {
-        const cart = reconcileCart(prev.cart, products);
-        writeStoredCart(window.localStorage, cart);
-        return {
-          ...prev,
-          products,
-          cart,
-          loading: false,
-          error: null,
-        };
-      });
+      const response = await fetch(endPoints.products);
+      const result = await readApiResponse(response, "Failed to fetch products");
+      setValue((previous) => ({
+        ...previous,
+        products: Array.isArray(result.data) ? result.data : [],
+        loading: false,
+        error: null,
+      }));
     } catch (error) {
       console.error("Failed to fetch products:", error.message);
-      setValue((prev) => ({
-        ...prev,
-        loading: false,
-        error: error.message
-      }));
-    }
-  };
-
-  const getUserFavs = useCallback(async () => {
-    try {
-      setValue((prev) => ({ ...prev, favLoading: true }));
-      if (isDemoMode) {
-        const favs = await getDemoFavs();
-        setValue((prev) => ({
-          ...prev,
-          favs,
-          favLoading: false,
-        }));
-        return;
-      }
-
-      const res = await fetch(`${endPoints.fav}/user`, {
-        credentials: 'include',
-      });
-
-      if (!res.ok) {
-        throw new Error("Failed to fetch favorites");
-      }
-
-      const json = await res.json();
-      setValue((prev) => ({
-        ...prev,
-        favs: json.data || [],
-        favLoading: false,
-      }));
-    } catch (error) {
-      console.error("Failed to fetch favorites:", error.message);
-      setValue((prev) => ({
-        ...prev,
-        favLoading: false,
-      }));
+      setValue((previous) => ({ ...previous, loading: false, error: error.message }));
     }
   }, []);
 
-  const addToFav = async (productId) => {
-    try {
-      if (isDemoMode) {
-        const favs = await addDemoFav(productId);
-        setValue((prev) => ({ ...prev, favs }));
-        return { successful: true };
-      }
+  const getUserFavs = useCallback(async () => {
+    if (userLoading) {
+      favRequestId.current += 1;
+      setValue((previous) => ({ ...previous, favs: [], favLoading: true }));
+      return;
+    }
+    if (!user || isDemoMode) {
+      favRequestId.current += 1;
+      setValue((previous) => ({
+        ...previous,
+        favs: [],
+        favLoading: false,
+        favError: null,
+      }));
+      return;
+    }
 
-      const res = await fetch(`${endPoints.fav}/add`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
+    const requestId = ++favRequestId.current;
+    setValue((previous) => ({
+      ...previous,
+      favs: [],
+      favLoading: true,
+      favError: null,
+    }));
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${endPoints.fav}/user`, { headers });
+      const result = await readApiResponse(response, "تعذر تحميل المفضلة");
+      if (requestId !== favRequestId.current) return;
+      setValue((previous) => ({
+        ...previous,
+        favs: Array.isArray(result.data) ? result.data : [],
+        favLoading: false,
+        favError: null,
+      }));
+    } catch (error) {
+      if (requestId !== favRequestId.current) return;
+      console.error("Failed to fetch favorites:", error.message);
+      setValue((previous) => ({
+        ...previous,
+        favLoading: false,
+        favError: error.message,
+      }));
+    }
+  }, [user, userLoading]);
+
+  const addToFav = async (productId) => {
+    if (!user) {
+      return { successful: false, msg: "سجل الدخول أولاً لحفظ المنتج في المفضلة." };
+    }
+    if (isDemoMode) {
+      return { successful: false, msg: "المفضلة متاحة للمنتجات المسجلة في المتجر فقط." };
+    }
+
+    try {
+      const headers = await getAuthHeaders({ "Content-Type": "application/json" });
+      const response = await fetch(`${endPoints.fav}/add`, {
+        method: "POST",
+        headers,
         body: JSON.stringify({ productId }),
       });
-
-      if (!res.ok) {
-        throw new Error("Failed to add to favorites");
-      }
-
-      const json = await res.json();
-      if (json.successful) {
-        // Refresh favs
-        await getUserFavs();
-      }
-      return json;
+      const result = await readApiResponse(response, "تعذر إضافة المنتج إلى المفضلة");
+      await getUserFavs();
+      return result;
     } catch (error) {
       console.error("Failed to add to favorites:", error.message);
       return { successful: false, msg: error.message };
@@ -147,77 +157,96 @@ export const MainProvider = ({ children }) => {
   };
 
   const removeFromFav = async (productId) => {
+    if (!user) {
+      return { successful: false, msg: "سجل الدخول أولاً لإدارة المنتجات المفضلة." };
+    }
+    if (isDemoMode) {
+      return { successful: false, msg: "المفضلة متاحة للمنتجات المسجلة في المتجر فقط." };
+    }
+
     try {
-      if (isDemoMode) {
-        const favs = await removeDemoFav(productId);
-        setValue((prev) => ({ ...prev, favs }));
-        return { successful: true };
-      }
-
-      const res = await fetch(`${endPoints.fav}/remove/${productId}`, {
-        method: 'DELETE',
-        credentials: 'include',
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${endPoints.fav}/remove/${encodeURIComponent(productId)}`, {
+        method: "DELETE",
+        headers,
       });
-
-      if (!res.ok) {
-        throw new Error("Failed to remove from favorites");
-      }
-
-      const json = await res.json();
-      if (json.successful) {
-        // Refresh favs
-        await getUserFavs();
-      }
-      return json;
+      const result = await readApiResponse(response, "تعذر حذف المنتج من المفضلة");
+      await getUserFavs();
+      return result;
     } catch (error) {
       console.error("Failed to remove from favorites:", error.message);
       return { successful: false, msg: error.message };
     }
   };
 
-  const isFav = (productId) => {
-    return value.favs.some(fav => fav.productId._id === productId);
-  };
-
-  // --- Cart Functions ---
+  const isFav = (productId) => value.favs.some((favorite) => (
+    String(favorite.productId?._id || favorite.productId) === String(productId)
+  ));
 
   const getUserCart = useCallback(async () => {
-    try {
-      const cart = readStoredCart(window.localStorage);
-      setValue((prev) => ({
-        ...prev,
-        cart,
+    if (userLoading) {
+      cartRequestId.current += 1;
+      setValue((previous) => ({ ...previous, cart: [], cartLoading: true }));
+      return;
+    }
+    if (!user || isDemoMode) {
+      cartRequestId.current += 1;
+      setValue((previous) => ({
+        ...previous,
+        cart: [],
         cartLoading: false,
+        cartError: null,
+      }));
+      return;
+    }
+
+    const requestId = ++cartRequestId.current;
+    setValue((previous) => ({
+      ...previous,
+      cart: [],
+      cartLoading: true,
+      cartError: null,
+    }));
+    try {
+      const headers = await getAuthHeaders();
+      const response = await fetch(endPoints.cart(), { headers });
+      const result = await readApiResponse(response, "تعذر تحميل سلة التسوق");
+      if (requestId !== cartRequestId.current) return;
+      setValue((previous) => ({
+        ...previous,
+        cart: Array.isArray(result.data) ? result.data.map(normalizeCartItem) : [],
+        cartLoading: false,
+        cartError: null,
       }));
     } catch (error) {
+      if (requestId !== cartRequestId.current) return;
       console.error("Load cart error:", error.message);
-      setValue((prev) => ({ ...prev, cartLoading: false }));
+      setValue((previous) => ({
+        ...previous,
+        cartLoading: false,
+        cartError: error.message,
+      }));
     }
-  }, []);
+  }, [user, userLoading]);
 
-  const addToCart = async (productId, quantity, color, size, productData) => {
+  const addToCart = async (productId, quantity, color, size) => {
+    if (!user) {
+      return { successful: false, msg: "سجل الدخول أولاً لحفظ المنتجات في سلة حسابك." };
+    }
+    if (isDemoMode) {
+      return { successful: false, msg: "السلة متاحة للمنتجات المسجلة في المتجر فقط." };
+    }
+
     try {
-      const product = productData || value.products.find((item) => String(item._id) === String(productId));
-      if (!product || product.stock === false) {
-        return { successful: false, msg: "المنتج غير متاح حالياً" };
-      }
-
-      const item = createCartItem(product, quantity, color, size);
-      if (!item) return { successful: false, msg: "بيانات المنتج أو الكمية غير صالحة" };
-
-      const existing = value.cart.find((entry) => entry.cartId === item.cartId);
-      const nextQuantity = (existing?.quantity || 0) + quantity;
-      if (nextQuantity > 99) {
-        return { successful: false, msg: "الحد الأقصى للكمية في السلة هو 99" };
-      }
-      const nextCart = existing
-        ? value.cart.map((entry) => entry.cartId === item.cartId
-          ? { ...item, quantity: nextQuantity }
-          : entry)
-        : [...value.cart, item];
-      writeStoredCart(window.localStorage, nextCart);
-      setValue((prev) => ({ ...prev, cart: nextCart }));
-      return { successful: true };
+      const headers = await getAuthHeaders({ "Content-Type": "application/json" });
+      const response = await fetch(endPoints.cart(), {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ productId, quantity, color, size }),
+      });
+      const result = await readApiResponse(response, "تعذر إضافة المنتج إلى السلة");
+      await getUserCart();
+      return result;
     } catch (error) {
       console.error("Add to cart error:", error.message);
       return { successful: false, msg: error.message };
@@ -225,16 +254,20 @@ export const MainProvider = ({ children }) => {
   };
 
   const updateCartQty = async (itemId, quantity) => {
+    if (!user) {
+      return { successful: false, msg: "سجل الدخول لإدارة سلة حسابك." };
+    }
+
     try {
-      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
-        return { successful: false, msg: "الكمية غير صالحة" };
-      }
-      const cart = value.cart.map((item) => item.cartId === itemId
-        ? { ...item, quantity }
-        : item);
-      writeStoredCart(window.localStorage, cart);
-      setValue((prev) => ({ ...prev, cart }));
-      return { successful: true };
+      const headers = await getAuthHeaders({ "Content-Type": "application/json" });
+      const response = await fetch(`${endPoints.cart()}/item/${encodeURIComponent(itemId)}`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ quantity }),
+      });
+      const result = await readApiResponse(response, "تعذر تحديث كمية المنتج");
+      await getUserCart();
+      return result;
     } catch (error) {
       console.error("Update cart error:", error.message);
       return { successful: false, msg: error.message };
@@ -242,11 +275,19 @@ export const MainProvider = ({ children }) => {
   };
 
   const removeFromCart = async (itemId) => {
+    if (!user) {
+      return { successful: false, msg: "سجل الدخول لإدارة سلة حسابك." };
+    }
+
     try {
-      const cart = value.cart.filter((item) => item.cartId !== itemId);
-      writeStoredCart(window.localStorage, cart);
-      setValue((prev) => ({ ...prev, cart }));
-      return { successful: true };
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${endPoints.cart()}/item/${encodeURIComponent(itemId)}`, {
+        method: "DELETE",
+        headers,
+      });
+      const result = await readApiResponse(response, "تعذر حذف المنتج من السلة");
+      await getUserCart();
+      return result;
     } catch (error) {
       console.error("Remove from cart error:", error.message);
       return { successful: false, msg: error.message };
@@ -254,10 +295,16 @@ export const MainProvider = ({ children }) => {
   };
 
   const clearCart = async () => {
+    if (!user) {
+      return { successful: false, msg: "سجل الدخول لإدارة سلة حسابك." };
+    }
+
     try {
-      writeStoredCart(window.localStorage, []);
-      setValue((prev) => ({ ...prev, cart: [] }));
-      return { successful: true };
+      const headers = await getAuthHeaders();
+      const response = await fetch(endPoints.cart(), { method: "DELETE", headers });
+      const result = await readApiResponse(response, "تعذر إفراغ سلة التسوق");
+      setValue((previous) => ({ ...previous, cart: [], cartError: null }));
+      return result;
     } catch (error) {
       console.error("Clear cart error:", error.message);
       return { successful: false, msg: error.message };
@@ -265,12 +312,21 @@ export const MainProvider = ({ children }) => {
   };
 
   useEffect(() => {
-    getProducts();
+    try {
+      clearLegacyElhodaLocalStorage(window.localStorage);
+    } catch (error) {
+      console.error("Unable to clear legacy Elhoda browser data:", error);
+    }
   }, []);
 
   useEffect(() => {
+    getProducts();
+  }, [getProducts]);
+
+  useEffect(() => {
     getUserCart();
-  }, [getUserCart]);
+    getUserFavs();
+  }, [getUserCart, getUserFavs]);
 
   const contextValue = {
     ...value,
@@ -291,13 +347,12 @@ export const MainProvider = ({ children }) => {
       {children}
     </MainContext.Provider>
   );
-}
+};
 
 export const useMain = () => {
   const context = useContext(MainContext);
-
   if (context === undefined) {
     throw new Error("useMain must be used within a MainProvider");
   }
   return context;
-}
+};

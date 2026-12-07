@@ -28,10 +28,6 @@ export default function Hero() {
           <Link href="/shop" className="hero-btn primary">
             تسوق الآن
           </Link>
-
-          <Link href="/about" className="hero-btn secondary">
-            اعرف أكتر
-          </Link>
         </div>
       </div>
     </section>

@@ -6,6 +6,7 @@ import { ShoppingCart, Loader2 } from "lucide-react";
 import { useMain } from "@/context/MainContext";
 import { endPoints } from "@/config";
 import { toast } from "react-hot-toast";
+import { useUser } from "@/context/UserContext";
 import { fetchDemoProduct, getDemoImageSrc, isDemoMode } from "@/lib/demoMode";
 import { getImageUrl } from "@/lib/imageUrl";
 
@@ -17,6 +18,7 @@ export default function ItemPage() {
   const [errorCode, setErrorCode] = useState(null);
 
   const { addToCart } = useMain();
+  const { user } = useUser();
   const [isCartLoading, setIsCartLoading] = useState(false);
   const [selectedSize, setSelectedSize] = useState("");
   const [selectedColor, setSelectedColor] = useState("");
@@ -25,6 +27,10 @@ export default function ItemPage() {
   const productId = product?._id;
 
   const handleAddToCart = async () => {
+    if (!user) {
+      router.push(`/auth/login?redirect=${encodeURIComponent("/checkout/cart")}`);
+      return;
+    }
     if (product.colors?.length > 0 && !selectedColor) {
       toast.error("يرجى اختيار اللون");
       return;
@@ -37,7 +43,7 @@ export default function ItemPage() {
 
     setIsCartLoading(true);
     try {
-      const res = await addToCart(productId, 1, selectedColor, selectedSize, product);
+      const res = await addToCart(productId, 1, selectedColor, selectedSize);
       if (res.successful) {
         toast.success("تمت الإضافة إلى السلة بنجاح ✅");
       } else {
@@ -53,6 +59,10 @@ export default function ItemPage() {
   const [isBuyNowLoading, setIsBuyNowLoading] = useState(false);
 
   const handleBuyNow = async () => {
+    if (!user) {
+      router.push(`/auth/login?redirect=${encodeURIComponent("/checkout/confirm")}`);
+      return;
+    }
     if (product.colors?.length > 0 && !selectedColor) {
       toast.error("يرجى اختيار اللون");
       return;
@@ -65,7 +75,7 @@ export default function ItemPage() {
 
     setIsBuyNowLoading(true);
     try {
-      const res = await addToCart(productId, 1, selectedColor, selectedSize, product);
+      const res = await addToCart(productId, 1, selectedColor, selectedSize);
       if (res.successful) {
         toast.success("تمت الإضافة، جاري التحويل لإتمام الطلب...");
         router.push("/checkout/confirm");
@@ -113,6 +123,11 @@ export default function ItemPage() {
       fetchProduct();
     }
   }, [id]);
+
+  useEffect(() => {
+    setSelectedColor(product?.colors?.length === 1 ? product.colors[0] : "");
+    setSelectedSize(product?.size?.length === 1 ? product.size[0] : "");
+  }, [product]);
 
   if (loading) {
     return (

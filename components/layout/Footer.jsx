@@ -24,6 +24,9 @@ export default function Footer() {
             <li>
               <Link href="/contact" className="hover:text-emerald-600 transition">تواصل معنا</Link>
             </li>
+            <li>
+              <Link href="/ourTerms" className="hover:text-emerald-600 transition">الشروط والأحكام</Link>
+            </li>
           </ul>
         </div>
 
@@ -43,7 +46,7 @@ export default function Footer() {
             © {new Date().getFullYear()} جميع الحقوق محفوظة
           </p>
           <p className="text-gray-300 text-sm mt-2">
-            Powered by Technology Craft
+            مدعوم من <Link className="text-emerald-300" href="https://www.technology-craft.com">Technology Craft</Link>
           </p>
         </div>
 

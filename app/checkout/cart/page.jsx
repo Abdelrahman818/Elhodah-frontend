@@ -5,16 +5,18 @@ import Link from "next/link";
 import { useMain } from "@/context/MainContext";
 import { getDemoImageSrc, isDemoMode } from "@/lib/demoMode";
 import { getImageUrl } from "@/lib/imageUrl";
+import { useUser } from "@/context/UserContext";
 
 export default function CartPage() {
-  const { cart, updateCartQty, removeFromCart, cartLoading } = useMain();
+  const { cart, updateCartQty, removeFromCart, getUserCart, cartLoading, cartError } = useMain();
+  const { user, loading: userLoading } = useUser();
 
   const subtotal = cart.reduce(
     (sum, item) => sum + (item.salePrice ?? item.price) * item.quantity,
     0
   );
 
-  if (cartLoading && cart.length === 0) {
+  if ((cartLoading || userLoading) && cart.length === 0) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <Loader2 className="animate-spin text-emerald-700" size={40} />
@@ -30,9 +32,30 @@ export default function CartPage() {
           سلة المشتريات
         </h1>
 
-        {cart.length === 0 ? (
+        {cartError ? (
+          <div role="alert" className="text-center text-red-700 py-12 bg-red-50 rounded-xl">
+            <p className="mb-4">{cartError}</p>
+            <button
+              type="button"
+              onClick={getUserCart}
+              className="rounded-lg border border-red-700 px-6 py-2"
+            >
+              إعادة المحاولة
+            </button>
+          </div>
+        ) : cart.length === 0 ? (
           <div className="text-center text-gray-500 py-12 bg-white rounded-xl shadow-md">
-            <p className="text-xl mb-4">سلة المشتريات فارغة</p>
+            <p className="text-xl mb-4">
+              {user ? "سلة المشتريات فارغة" : "سجل الدخول لعرض السلة المرتبطة بحسابك"}
+            </p>
+            {!user && (
+              <Link
+                href={`/auth/login?redirect=${encodeURIComponent("/checkout/cart")}`}
+                className="mb-4 bg-white text-emerald-700 px-8 py-3 rounded-lg border border-emerald-700 transition inline-block"
+              >
+                تسجيل الدخول
+              </Link>
+            )}
             <Link
               href="/shop"
               className="bg-emerald-700 text-white px-8 py-3 rounded-lg hover:bg-emerald-800 transition inline-block"
@@ -52,18 +75,22 @@ export default function CartPage() {
                     className="flex flex-col sm:flex-row items-center justify-between gap-4 border-b last:border-b-0 py-4"
                   >
                     <div className="flex items-center gap-4 w-full sm:w-auto">
-                      <div className="w-24 h-24 shrink-0 bg-gray-100 rounded-lg overflow-hidden border">
+                      <Link
+                        href={`/shop/item/${item.productId}`}
+                        aria-label={`عرض ${item.title}`}
+                        className="w-24 h-24 shrink-0 bg-gray-100 rounded-lg overflow-hidden border"
+                      >
                         <img
                           src={item.image ? (isDemoMode ? getDemoImageSrc(item.image) : getImageUrl(item.image, 160)) : "https://placehold.co/100x100?text=No+Img"}
                           alt={item.title}
                           className="w-full h-full object-cover"
                           onError={(e) => { e.target.src = "https://placehold.co/100x100?text=Error" }}
                         />
-                      </div>
+                      </Link>
 
                       <div className="flex-1">
-                        <h3 className="font-semibold text-gray-800 leading-tight">
-                          {item.title}
+                        <h3 className="font-semibold text-gray-800 leading-tight hover:text-emerald-700">
+                          <Link href={`/shop/item/${item.productId}`}>{item.title}</Link>
                         </h3>
                         <div className="text-sm text-gray-500 mt-1 flex flex-wrap gap-2">
                           {item.color && (
