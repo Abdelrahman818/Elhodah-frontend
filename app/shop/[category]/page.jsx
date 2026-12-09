@@ -3,14 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { endPoints } from "@/config";
-import { getImageUrl } from "@/lib/imageUrl";
+import { CATALOG_IMAGE_FALLBACK, getImageUrl } from "@/lib/imageUrl";
 import { Loader2, Search, SlidersHorizontal } from "lucide-react";
-import {
-  fetchDemoCategories,
-  fetchDemoProducts,
-  getDemoImageSrc,
-  isDemoMode,
-} from "@/lib/demoMode";
 
 export default function ShopCategoryPage() {
   const { category: urlCategory } = useParams();
@@ -50,15 +44,9 @@ export default function ShopCategoryPage() {
     let active = true;
     const loadCategories = async () => {
       try {
-        if (isDemoMode) {
-          const demoCategories = await fetchDemoCategories();
-          if (active) setCategories(["All", ...demoCategories.map((item) => item.name)]);
-          return;
-        }
-
         const response = await fetch(endPoints.categories());
         const result = await response.json();
-        if (!response.ok || !result.successful) {
+        if (!response.ok || !result.successful || !Array.isArray(result.data)) {
           throw new Error(result.msg || "تعذر تحميل التصنيفات");
         }
         if (active) setCategories(["All", ...result.data.map((item) => item.name)]);
@@ -77,24 +65,6 @@ export default function ShopCategoryPage() {
     const loadProducts = async () => {
       try {
         setLoading(true);
-        if (isDemoMode) {
-          const demoProducts = await fetchDemoProducts();
-          const query = debouncedSearch.toLocaleLowerCase();
-          const filtered = demoProducts.filter((product) => (
-            (activeCategory === "All" || product.category === activeCategory) &&
-            (!query || [product.title, product.desc, product.category]
-              .filter(Boolean)
-              .some((value) => value.toLocaleLowerCase().includes(query)))
-          ));
-          if (active) {
-            setProducts((current) => page === 1
-              ? filtered.slice(0, 24)
-              : [...current, ...filtered.slice((page - 1) * 24, page * 24)]);
-            setHasMore(filtered.length > page * 24);
-          }
-          return;
-        }
-
         const baseUrl = activeCategory === "All"
           ? endPoints.products
           : `${endPoints.products}/${encodeURIComponent(activeCategory)}`;
@@ -102,7 +72,7 @@ export default function ShopCategoryPage() {
         if (debouncedSearch) params.set("search", debouncedSearch);
         const response = await fetch(`${baseUrl}?${params.toString()}`);
         const result = await response.json();
-        if (!response.ok || !result.successful) {
+        if (!response.ok || !result.successful || !Array.isArray(result.data)) {
           throw new Error(result.msg || "تعذر تحميل المنتجات");
         }
         if (active) {
@@ -212,14 +182,10 @@ export default function ShopCategoryPage() {
                 className="bg-white rounded-xl shadow-md overflow-hidden text-right cursor-pointer group hover:shadow-lg transition"
               >
                 <img
-                  src={product.images?.length
-                    ? (isDemoMode ? getDemoImageSrc(product.images) : getImageUrl(product.images[0], 480))
-                    : `https://placehold.co/400x300?text=${encodeURIComponent(product.title)}`}
+                  src={getImageUrl(product.images, 480) || CATALOG_IMAGE_FALLBACK}
                   alt={product.title}
                   className="w-full h-48 sm:h-56 md:h-64 object-cover group-hover:scale-105 transition-transform duration-300"
-                  onError={(event) => {
-                    event.currentTarget.src = `https://placehold.co/400x300?text=${encodeURIComponent(product.title)}`;
-                  }}
+                  onError={(event) => { event.currentTarget.src = CATALOG_IMAGE_FALLBACK; }}
                 />
                 <div className="p-4">
                   <h3 className="font-semibold text-gray-800 mb-1">{product.title}</h3>

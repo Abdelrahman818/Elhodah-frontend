@@ -6,12 +6,12 @@ import { toast } from "react-hot-toast";
 import { useRouter } from "next/navigation";
 import { endPoints } from "@/config";
 import { useMain } from "@/context/MainContext";
-import { auth } from "@/firebaseConfig";
 import { useUser } from "@/context/UserContext";
+import { clearAccessToken } from "@/lib/authToken";
 
 export default function CheckoutPage() {
   const { cart, clearCart, cartError, cartLoading } = useMain();
-  const { user, firebaseToken, loading: authLoading } = useUser();
+  const { user, accessToken, loading: authLoading } = useUser();
   const router = useRouter();
   const [form, setForm] = useState({
     name: "",
@@ -29,16 +29,16 @@ export default function CheckoutPage() {
   const orderSubmitted = useRef(false);
 
   useEffect(() => {
-    if (!authLoading && (!user || !firebaseToken)) {
+    if (!authLoading && (!user || !accessToken)) {
       router.replace(`/auth/login?redirect=${encodeURIComponent("/checkout/confirm")}`);
     }
-  }, [authLoading, firebaseToken, router, user]);
+  }, [accessToken, authLoading, router, user]);
 
   useEffect(() => {
     if (
       !authLoading &&
       user &&
-      firebaseToken &&
+      accessToken &&
       !cartLoading &&
       !cartError &&
       !cart.length &&
@@ -47,7 +47,7 @@ export default function CheckoutPage() {
     ) {
       router.replace("/checkout/cart");
     }
-  }, [authLoading, cart.length, cartError, cartLoading, firebaseToken, isSubmitting, router, user]);
+  }, [accessToken, authLoading, cart.length, cartError, cartLoading, isSubmitting, router, user]);
 
   useEffect(() => {
     let active = true;
@@ -124,18 +124,16 @@ export default function CheckoutPage() {
 
     setIsSubmitting(true);
     try {
-      const currentUser = auth.currentUser;
-      if (!currentUser) {
+      if (!user || !accessToken) {
         router.replace(`/auth/login?redirect=${encodeURIComponent("/checkout/confirm")}`);
         return;
       }
-      const idToken = await currentUser.getIdToken();
-      const requestStorageKey = `elhoda-checkout-request-id-${currentUser.uid}`;
+      const requestStorageKey = `elhoda-checkout-request-id-${user._id}`;
 
-      if (!checkoutRequestId.current || checkoutRequestId.current.userId !== currentUser.uid) {
+      if (!checkoutRequestId.current || checkoutRequestId.current.userId !== user._id) {
         const storedRequestId = sessionStorage.getItem(requestStorageKey);
         checkoutRequestId.current = {
-          userId: currentUser.uid,
+          userId: user._id,
           key: storedRequestId || crypto.randomUUID(),
         };
         sessionStorage.setItem(requestStorageKey, checkoutRequestId.current.key);
@@ -146,7 +144,7 @@ export default function CheckoutPage() {
         headers: {
           "Content-Type": "application/json",
           "Idempotency-Key": checkoutRequestId.current.key,
-          Authorization: `Bearer ${idToken}`,
+          Authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify({
           name: form.name,
@@ -163,6 +161,7 @@ export default function CheckoutPage() {
         }),
       });
       const result = await response.json();
+      if (response.status === 401) clearAccessToken();
       if (!response.ok || !result.successful || !result.data?.orderId) {
         toast.error(result.msg || "فشلت عملية إرسال الطلب");
         return;

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, Search } from "lucide-react";
 import { endPoints } from "@/config";
 import { useUser } from "@/context/UserContext";
+import { clearAccessToken } from "@/lib/authToken";
 
 const statusLabels = {
   pending: "قيد المراجعة",
@@ -16,7 +17,7 @@ const statusLabels = {
 
 export default function TrackOrder({ initialOrderId }) {
   const router = useRouter();
-  const { user, firebaseToken, loading: authLoading } = useUser();
+  const { user, accessToken, loading: authLoading } = useUser();
   const [orderReference, setOrderReference] = useState(initialOrderId);
   const [order, setOrder] = useState(null);
   const [error, setError] = useState("");
@@ -33,7 +34,7 @@ export default function TrackOrder({ initialOrderId }) {
     }
 
     if (authLoading) return;
-    if (!user || !firebaseToken) {
+    if (!user || !accessToken) {
       const returnPath = `/track?orderId=${encodeURIComponent(reference)}`;
       router.replace(`/auth/login?redirect=${encodeURIComponent(returnPath)}`);
       return;
@@ -42,9 +43,10 @@ export default function TrackOrder({ initialOrderId }) {
     setLoading(true);
     try {
       const response = await fetch(endPoints.trackOrder(reference), {
-        headers: { Authorization: `Bearer ${firebaseToken}` },
+        headers: { Authorization: `Bearer ${accessToken}` },
       });
       const result = await response.json();
+      if (response.status === 401) clearAccessToken();
       if (!response.ok || !result.successful) {
         throw new Error(result.msg || "تعذر العثور على الطلب.");
       }
@@ -55,7 +57,7 @@ export default function TrackOrder({ initialOrderId }) {
     } finally {
       setLoading(false);
     }
-  }, [authLoading, firebaseToken, router, user]);
+  }, [accessToken, authLoading, router, user]);
 
   useEffect(() => {
     if (!initialOrderId) return;

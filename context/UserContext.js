@@ -1,9 +1,8 @@
 "use client";
 
 import { endPoints } from "@/config";
-import { createContext, useContext, useState, useEffect } from "react";
-import { onAuthStateChanged, signOut } from "firebase/auth";
-import { auth } from "../firebaseConfig";
+import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { clearAccessToken, getAccessToken, saveAccessToken } from "@/lib/authToken";
 
 const UserContext = createContext(undefined);
 
@@ -11,26 +10,29 @@ export const UserProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [firebaseToken, setFirebaseToken] = useState(null);
+  const [accessToken, setAccessToken] = useState(null);
 
-  const getUserData = async (token) => {
+  const getUserData = useCallback(async (token) => {
     try {
       setLoading(true);
       setError(null);
       const res = await fetch(endPoints.getCurrentUser, {
         headers: {
-          'Authorization': `Bearer ${token}`
-        }
+          Authorization: `Bearer ${token}`,
+        },
       });
-
       const json = await res.json();
-      if (json.successful) {
-        setUser(json.data);
-        return json.data;
-      } else {
+      if (res.status === 401) {
+        clearAccessToken();
         setUser(null);
+        setAccessToken(null);
         return null;
       }
+      if (!res.ok || !json.successful) {
+        throw new Error(json.msg || "Unable to load your account");
+      }
+      setUser(json.data);
+      return json.data;
     } catch (err) {
       setError(err.message);
       setUser(null);
@@ -39,38 +41,63 @@ export const UserProvider = ({ children }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      if (firebaseUser) {
-        try {
-          const token = await firebaseUser.getIdToken();
-          setFirebaseToken(token);
-          await getUserData(token);
-        } catch (err) {
-          console.error("Token error:", err);
-          setUser(null);
-          setFirebaseToken(null);
-          setLoading(false);
-        }
-      } else {
-        setUser(null);
-        setFirebaseToken(null);
-        setLoading(false);
+    let active = true;
+    const handleSessionExpired = () => {
+      setUser(null);
+      setAccessToken(null);
+      setLoading(false);
+    };
+    window.addEventListener("elhoda:session-expired", handleSessionExpired);
+    Promise.resolve().then(() => {
+      if (!active) return;
+      const token = getAccessToken();
+      if (token) {
+        setAccessToken(token);
+        return getUserData(token);
       }
+      setLoading(false);
+    }).catch((err) => {
+      if (!active) return;
+      setError(err.message);
+      setLoading(false);
     });
 
-    return () => unsubscribe();
-  }, []);
+    return () => {
+      active = false;
+      window.removeEventListener("elhoda:session-expired", handleSessionExpired);
+    };
+  }, [getUserData]);
+
+  const establishSession = useCallback(async (token) => {
+    saveAccessToken(token);
+    setAccessToken(token);
+    const profile = await getUserData(token);
+    if (!profile) {
+      clearAccessToken();
+      setAccessToken(null);
+    }
+    return profile;
+  }, [getUserData]);
 
   const logout = async () => {
     try {
-      await signOut(auth);
-      // Optional: Inform backend to clear any remaining cookies if needed
-      await fetch(endPoints.logout, { method: 'POST' });
+      if (accessToken) {
+        const response = await fetch(endPoints.logout, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        if (!response.ok) throw new Error("Unable to invalidate the API session");
+      }
     } catch (error) {
       console.error("Logout error:", error);
+      setError(error.message);
+    } finally {
+      clearAccessToken();
+      setUser(null);
+      setAccessToken(null);
     }
   };
 
@@ -79,10 +106,10 @@ export const UserProvider = ({ children }) => {
     loading,
     error,
     isLoggedIn: !!user,
-    firebaseToken,
-    refreshUser: async (token = firebaseToken) => {
+    accessToken,
+    establishSession,
+    refreshUser: async (token = accessToken) => {
       if (!token) return null;
-      setFirebaseToken(token);
       return getUserData(token);
     },
     logout,

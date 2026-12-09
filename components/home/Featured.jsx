@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { endPoints } from "@/config";
-import { fetchDemoFeaturedProducts, getDemoImageSrc, isDemoMode } from "@/lib/demoMode";
-import { getImageUrl } from "@/lib/imageUrl";
+import { CATALOG_IMAGE_FALLBACK, getImageUrl } from "@/lib/imageUrl";
 
 
 export default function Featured() {
@@ -13,15 +12,14 @@ export default function Featured() {
 
   const getFeaturedProducts = async () => {
     try {
-      if (isDemoMode) {
-        return await fetchDemoFeaturedProducts();
-      }
-
       const res = await fetch(endPoints.getFeatured);
       const json = await res.json();
+      if (!res.ok || !json.successful || !Array.isArray(json.data)) {
+        throw new Error(json.msg || "Failed to fetch featured products");
+      }
       return json.data;
     } catch (error) {
-      console.error(error.message);
+      console.error("Failed to fetch featured products:", error.message);
       return [];
     }
   };
@@ -55,10 +53,10 @@ export default function Featured() {
             {/* صورة المنتج */}
             <div className="relative">
               <img
-                src={product.images && product.images.length > 0 ? (isDemoMode ? getDemoImageSrc(product.images) : getImageUrl(product.images[0], 480)) : "https://placehold.co/400x300?text=" + product.title}
+                src={getImageUrl(product.images, 480) || CATALOG_IMAGE_FALLBACK}
                 alt={product.title}
                 className="w-full h-48 sm:h-56 md:h-64 object-cover group-hover:scale-105 transition-transform duration-300"
-                onError={(e) => { e.target.src = "https://placehold.co/400x300?text=" + product.title }}
+                onError={(event) => { event.currentTarget.src = CATALOG_IMAGE_FALLBACK; }}
               />
             </div>
 

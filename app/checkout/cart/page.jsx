@@ -3,8 +3,7 @@
 import { Trash2, Plus, Minus, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useMain } from "@/context/MainContext";
-import { getDemoImageSrc, isDemoMode } from "@/lib/demoMode";
-import { getImageUrl } from "@/lib/imageUrl";
+import { CATALOG_IMAGE_FALLBACK, getImageUrl } from "@/lib/imageUrl";
 import { useUser } from "@/context/UserContext";
 
 export default function CartPage() {
@@ -81,10 +80,10 @@ export default function CartPage() {
                         className="w-24 h-24 shrink-0 bg-gray-100 rounded-lg overflow-hidden border"
                       >
                         <img
-                          src={item.image ? (isDemoMode ? getDemoImageSrc(item.image) : getImageUrl(item.image, 160)) : "https://placehold.co/100x100?text=No+Img"}
+                          src={getImageUrl(item.image, 160) || CATALOG_IMAGE_FALLBACK}
                           alt={item.title}
                           className="w-full h-full object-cover"
-                          onError={(e) => { e.target.src = "https://placehold.co/100x100?text=Error" }}
+                          onError={(event) => { event.currentTarget.src = CATALOG_IMAGE_FALLBACK; }}
                         />
                       </Link>
 

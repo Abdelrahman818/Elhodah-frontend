@@ -1,13 +1,13 @@
-export const BASE_API_URL = process.env.NEXT_PUBLIC_BASE_API_URL || "http://localhost:8080";
+export const BASE_API_URL = (
+  process.env.NEXT_PUBLIC_API_URL
+  || process.env.NEXT_PUBLIC_BASE_API_URL
+  || "http://localhost:8080"
+).replace(/\/+$/, "");
 
 export const endPoints = {
   login: `${BASE_API_URL}/api/auth/login`,
   signup: `${BASE_API_URL}/api/auth/signup`,
-  sync: `${BASE_API_URL}/api/auth/sync`,
   logout: `${BASE_API_URL}/api/auth/logout`,
-  verifyUser: `${BASE_API_URL}/api/auth/verifyUser`,
-  activateUser: `${BASE_API_URL}/api/auth/verifyUser`,
-  verifyToken: `${BASE_API_URL}/api/auth/verifyToken`,
   getCurrentUser: `${BASE_API_URL}/api/auth/getCurrentUser`,
   products: `${BASE_API_URL}/api/products`,
   categories: (id) => `${BASE_API_URL}/api/categories${id ? '/' + id : ''}`,

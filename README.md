@@ -1,5 +1,11 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
 
+## Catalog data
+
+Products and categories are loaded from the shared API. Set `NEXT_PUBLIC_API_URL`
+to the API origin without `/api`; existing deployments can keep using
+`NEXT_PUBLIC_BASE_API_URL`.
+
 ## Getting Started
 
 First, run the development server:

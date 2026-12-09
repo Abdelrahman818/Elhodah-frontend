@@ -12,12 +12,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       NEXT_PUBLIC_BASE_API_URL: https://api.example.test
-      NEXT_PUBLIC_FIREBASE_API_KEY: ci-placeholder-api-key
-      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ci.example.test
-      NEXT_PUBLIC_FIREBASE_PROJECT_ID: ci-placeholder-project
-      NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ci.example.test
-      NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: "000000000000"
-      NEXT_PUBLIC_FIREBASE_APP_ID: "1:000000000000:web:ci-placeholder"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

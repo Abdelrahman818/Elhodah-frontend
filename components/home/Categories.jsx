@@ -3,23 +3,21 @@
 import { endPoints } from "@/config";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { fetchDemoCategories, getDemoImageSrc, isDemoMode } from "@/lib/demoMode";
-import { getImageUrl } from "@/lib/imageUrl";
+import { CATALOG_IMAGE_FALLBACK, getImageUrl } from "@/lib/imageUrl";
 
 export default function Categories() {
   const [categories, setCategories] = useState([]);
 
   const fetchCategories = async () => {
     try {
-      if (isDemoMode) {
-        return await fetchDemoCategories();
-      }
-
       const res = await fetch(endPoints.categories());
       const json = await res.json();
+      if (!res.ok || !json.successful || !Array.isArray(json.data)) {
+        throw new Error(json.msg || "Failed to fetch categories");
+      }
       return json.data;
     } catch (error) {
-      console.error(error.message);
+      console.error("Failed to fetch categories:", error.message);
       return [];
     }
   };
@@ -49,10 +47,10 @@ export default function Categories() {
             className="relative group overflow-hidden rounded-lg shadow-lg cursor-pointer"
           >
             <img
-              src={isDemoMode ? getDemoImageSrc(cat.imgUrl) : getImageUrl(cat.imgUrl, 480)}
+              src={getImageUrl(cat.imgUrl, 480) || CATALOG_IMAGE_FALLBACK}
               alt={cat.name}
               className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300"
-              onError={(e) => { e.target.src = "https://placehold.co/400x300?text=" + cat.name }}
+              onError={(event) => { event.currentTarget.src = CATALOG_IMAGE_FALLBACK; }}
             />
             <div className="absolute inset-0 bg-black bg-opacity-30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
               <span className="text-white text-lg font-semibold">

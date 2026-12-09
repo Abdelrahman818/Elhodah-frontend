@@ -8,28 +8,27 @@ import {
   useRef,
   useState,
 } from "react";
-import { auth } from "@/firebaseConfig";
 import { endPoints } from "@/config";
 import { useUser } from "@/context/UserContext";
-import { fetchDemoProducts, isDemoMode } from "@/lib/demoMode";
+import { clearAccessToken } from "@/lib/authToken";
 import { clearLegacyElhodaLocalStorage } from "@/lib/legacyStorage.mjs";
 
 const MainContext = createContext(undefined);
 
-async function getAuthHeaders(extraHeaders = {}) {
-  const firebaseUser = auth.currentUser;
-  if (!firebaseUser) {
+function getAuthHeaders(accessToken, extraHeaders = {}) {
+  if (!accessToken) {
     throw new Error("يرجى تسجيل الدخول لحفظ السلة والمفضلة في حسابك.");
   }
 
   return {
     ...extraHeaders,
-    Authorization: `Bearer ${await firebaseUser.getIdToken()}`,
+    Authorization: `Bearer ${accessToken}`,
   };
 }
 
 async function readApiResponse(response, fallbackMessage) {
   const result = await response.json();
+  if (response.status === 401) clearAccessToken();
   if (!response.ok || !result.successful) {
     throw new Error(result.msg || fallbackMessage);
   }
@@ -48,7 +47,7 @@ function normalizeCartItem(item) {
 }
 
 export const MainProvider = ({ children }) => {
-  const { user, loading: userLoading } = useUser();
+  const { user, accessToken, loading: userLoading } = useUser();
   const cartRequestId = useRef(0);
   const favRequestId = useRef(0);
   const [value, setValue] = useState({
@@ -66,12 +65,6 @@ export const MainProvider = ({ children }) => {
   const getProducts = useCallback(async () => {
     try {
       setValue((previous) => ({ ...previous, loading: true }));
-      if (isDemoMode) {
-        const products = await fetchDemoProducts();
-        setValue((previous) => ({ ...previous, products, loading: false, error: null }));
-        return;
-      }
-
       const response = await fetch(endPoints.products);
       const result = await readApiResponse(response, "Failed to fetch products");
       setValue((previous) => ({
@@ -92,7 +85,7 @@ export const MainProvider = ({ children }) => {
       setValue((previous) => ({ ...previous, favs: [], favLoading: true }));
       return;
     }
-    if (!user || isDemoMode) {
+    if (!user) {
       favRequestId.current += 1;
       setValue((previous) => ({
         ...previous,
@@ -111,7 +104,7 @@ export const MainProvider = ({ children }) => {
       favError: null,
     }));
     try {
-      const headers = await getAuthHeaders();
+      const headers = getAuthHeaders(accessToken);
       const response = await fetch(`${endPoints.fav}/user`, { headers });
       const result = await readApiResponse(response, "تعذر تحميل المفضلة");
       if (requestId !== favRequestId.current) return;
@@ -130,18 +123,14 @@ export const MainProvider = ({ children }) => {
         favError: error.message,
       }));
     }
-  }, [user, userLoading]);
+  }, [accessToken, user, userLoading]);
 
   const addToFav = async (productId) => {
     if (!user) {
       return { successful: false, msg: "سجل الدخول أولاً لحفظ المنتج في المفضلة." };
     }
-    if (isDemoMode) {
-      return { successful: false, msg: "المفضلة متاحة للمنتجات المسجلة في المتجر فقط." };
-    }
-
     try {
-      const headers = await getAuthHeaders({ "Content-Type": "application/json" });
+      const headers = getAuthHeaders(accessToken, { "Content-Type": "application/json" });
       const response = await fetch(`${endPoints.fav}/add`, {
         method: "POST",
         headers,
@@ -160,12 +149,8 @@ export const MainProvider = ({ children }) => {
     if (!user) {
       return { successful: false, msg: "سجل الدخول أولاً لإدارة المنتجات المفضلة." };
     }
-    if (isDemoMode) {
-      return { successful: false, msg: "المفضلة متاحة للمنتجات المسجلة في المتجر فقط." };
-    }
-
     try {
-      const headers = await getAuthHeaders();
+      const headers = getAuthHeaders(accessToken);
       const response = await fetch(`${endPoints.fav}/remove/${encodeURIComponent(productId)}`, {
         method: "DELETE",
         headers,
@@ -189,7 +174,7 @@ export const MainProvider = ({ children }) => {
       setValue((previous) => ({ ...previous, cart: [], cartLoading: true }));
       return;
     }
-    if (!user || isDemoMode) {
+    if (!user) {
       cartRequestId.current += 1;
       setValue((previous) => ({
         ...previous,
@@ -208,7 +193,7 @@ export const MainProvider = ({ children }) => {
       cartError: null,
     }));
     try {
-      const headers = await getAuthHeaders();
+      const headers = getAuthHeaders(accessToken);
       const response = await fetch(endPoints.cart(), { headers });
       const result = await readApiResponse(response, "تعذر تحميل سلة التسوق");
       if (requestId !== cartRequestId.current) return;
@@ -227,18 +212,14 @@ export const MainProvider = ({ children }) => {
         cartError: error.message,
       }));
     }
-  }, [user, userLoading]);
+  }, [accessToken, user, userLoading]);
 
   const addToCart = async (productId, quantity, color, size) => {
     if (!user) {
       return { successful: false, msg: "سجل الدخول أولاً لحفظ المنتجات في سلة حسابك." };
     }
-    if (isDemoMode) {
-      return { successful: false, msg: "السلة متاحة للمنتجات المسجلة في المتجر فقط." };
-    }
-
     try {
-      const headers = await getAuthHeaders({ "Content-Type": "application/json" });
+      const headers = getAuthHeaders(accessToken, { "Content-Type": "application/json" });
       const response = await fetch(endPoints.cart(), {
         method: "POST",
         headers,
@@ -259,7 +240,7 @@ export const MainProvider = ({ children }) => {
     }
 
     try {
-      const headers = await getAuthHeaders({ "Content-Type": "application/json" });
+      const headers = getAuthHeaders(accessToken, { "Content-Type": "application/json" });
       const response = await fetch(`${endPoints.cart()}/item/${encodeURIComponent(itemId)}`, {
         method: "PATCH",
         headers,
@@ -280,7 +261,7 @@ export const MainProvider = ({ children }) => {
     }
 
     try {
-      const headers = await getAuthHeaders();
+      const headers = getAuthHeaders(accessToken);
       const response = await fetch(`${endPoints.cart()}/item/${encodeURIComponent(itemId)}`, {
         method: "DELETE",
         headers,
@@ -300,7 +281,7 @@ export const MainProvider = ({ children }) => {
     }
 
     try {
-      const headers = await getAuthHeaders();
+      const headers = getAuthHeaders(accessToken);
       const response = await fetch(endPoints.cart(), { method: "DELETE", headers });
       const result = await readApiResponse(response, "تعذر إفراغ سلة التسوق");
       setValue((previous) => ({ ...previous, cart: [], cartError: null }));
