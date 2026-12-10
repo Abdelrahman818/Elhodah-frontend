@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import ProductDetailsClient from "@/components/shop/ProductDetailsClient";
+import ApiUnavailableNotice from "@/components/shared/ApiUnavailableNotice";
 import {
   buildBreadcrumbStructuredData,
   buildProductStructuredData,
@@ -9,7 +10,10 @@ import {
 } from "@/lib/seo/metadata.mjs";
 import { isIndexableDeployment, siteOrigin } from "@/lib/seo/siteConfig.mjs";
 import { getImageUrl } from "@/lib/imageUrl";
-import { getPublicProduct } from "@/lib/serverCatalog";
+import {
+  ApiUnavailableError,
+  getPublicProduct,
+} from "@/lib/serverCatalog";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +32,18 @@ async function getProductData(id) {
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
-  const product = await getProductData(id);
+  let product;
+  try {
+    product = await getProductData(id);
+  } catch (error) {
+    if (!(error instanceof ApiUnavailableError)) throw error;
+    return createPageMetadata({
+      title: "مفروشات الهدى",
+      description: "تصفّح مفروشات السرير المتاحة من الهدى.",
+      siteOrigin,
+      indexable: false,
+    });
+  }
 
   if (!product) {
     return createPageMetadata({
@@ -62,7 +77,14 @@ export async function generateMetadata({ params }) {
 
 export default async function ProductPage({ params }) {
   const { id } = await params;
-  const product = await getProductData(id);
+  let product;
+  try {
+    product = await getProductData(id);
+  } catch (error) {
+    if (!(error instanceof ApiUnavailableError)) throw error;
+    console.error("Product catalog is unavailable:", error.message);
+    return <ApiUnavailableNotice />;
+  }
   if (!product) notFound();
 
   const productImages = Array.isArray(product.images)

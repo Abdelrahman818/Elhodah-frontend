@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import ShopCategoryClient from "@/components/shop/ShopCategoryClient";
+import ApiUnavailableNotice from "@/components/shared/ApiUnavailableNotice";
 import {
   buildBreadcrumbStructuredData,
   buildCollectionStructuredData,
@@ -9,6 +10,7 @@ import {
 import { isIndexableDeployment, siteOrigin } from "@/lib/seo/siteConfig.mjs";
 import { getImageUrl } from "@/lib/imageUrl";
 import {
+  ApiUnavailableError,
   getPublicCategories,
   getPublicProducts,
 } from "@/lib/serverCatalog";
@@ -41,7 +43,18 @@ function getCategoryDescription(categoryName) {
 
 export async function generateMetadata({ params }) {
   const { category: categorySlug } = await params;
-  const category = await getCategoryData(categorySlug);
+  let category;
+  try {
+    category = await getCategoryData(categorySlug);
+  } catch (error) {
+    if (!(error instanceof ApiUnavailableError)) throw error;
+    return createPageMetadata({
+      title: "مفروشات الهدى",
+      description: "تصفّح مفروشات السرير المتاحة من الهدى.",
+      siteOrigin,
+      indexable: false,
+    });
+  }
 
   if (!category) {
     return createPageMetadata({
@@ -52,11 +65,22 @@ export async function generateMetadata({ params }) {
     });
   }
 
-  const productPage = await getPublicProducts({
-    category: category.name,
-    page: 1,
-    limit: 24,
-  });
+  let productPage;
+  try {
+    productPage = await getPublicProducts({
+      category: category.name,
+      page: 1,
+      limit: 24,
+    });
+  } catch (error) {
+    if (!(error instanceof ApiUnavailableError)) throw error;
+    return createPageMetadata({
+      title: `مفروشات ${category.name}`,
+      description: getCategoryDescription(category.name),
+      siteOrigin,
+      indexable: false,
+    });
+  }
   const description = getCategoryDescription(category.name);
 
   return createPageMetadata({
@@ -74,17 +98,28 @@ export default async function ShopCategoryPage({ params }) {
   const { category: categorySlug } = await params;
   if (categorySlug === "All") redirect("/shop");
 
-  const category = await getCategoryData(categorySlug);
-  if (!category) notFound();
+  let category;
+  let categories;
+  let productPage;
+  try {
+    category = await getCategoryData(categorySlug);
+    if (!category) notFound();
 
-  const [categories, productPage] = await Promise.all([
-    getPublicCategories(),
-    getPublicProducts({
-      category: category.name,
-      page: 1,
-      limit: 24,
-    }),
-  ]);
+    [categories, productPage] = await Promise.all([
+      getPublicCategories(),
+      getPublicProducts({
+        category: category.name,
+        page: 1,
+        limit: 24,
+      }),
+    ]);
+  } catch (error) {
+    if (!(error instanceof ApiUnavailableError)) throw error;
+    console.error("Category catalog is unavailable:", error.message);
+    return <ApiUnavailableNotice />;
+  }
+
+  if (!category) notFound();
   if (productPage.products.length === 0) notFound();
 
   const description = getCategoryDescription(category.name);

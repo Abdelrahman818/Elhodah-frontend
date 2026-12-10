@@ -4,9 +4,11 @@ import WhyUs from "@/components/home/WhyUs";
 import Hero from "@/components/home/Hero";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
+import ApiUnavailableNotice from "@/components/shared/ApiUnavailableNotice";
 import { createPageMetadata } from "@/lib/seo/metadata.mjs";
 import { isIndexableDeployment, siteOrigin } from "@/lib/seo/siteConfig.mjs";
 import {
+  ApiUnavailableError,
   getPublicCategories,
   getPublicProducts,
 } from "@/lib/serverCatalog";
@@ -27,10 +29,19 @@ export const metadata = createPageMetadata({
 });
 
 export default async function Home() {
-  const [categories, featuredPage] = await Promise.all([
-    getPublicCategories(),
-    getPublicProducts({ featured: true, limit: 8 }),
-  ]);
+  let categories = [];
+  let featuredPage = { products: [] };
+  let apiUnavailable = false;
+  try {
+    [categories, featuredPage] = await Promise.all([
+      getPublicCategories(),
+      getPublicProducts({ featured: true, limit: 8 }),
+    ]);
+  } catch (error) {
+    if (!(error instanceof ApiUnavailableError)) throw error;
+    console.error("Home catalog is unavailable:", error.message);
+    apiUnavailable = true;
+  }
 
   return (
     <div className="home-container">
@@ -39,9 +50,14 @@ export default async function Home() {
 
       <Hero />
 
-      <Categories categories={categories} />
-
-      <Featured products={featuredPage.products} />
+      {apiUnavailable ? (
+        <ApiUnavailableNotice />
+      ) : (
+        <>
+          <Categories categories={categories} />
+          <Featured products={featuredPage.products} />
+        </>
+      )}
 
       <WhyUs />
 

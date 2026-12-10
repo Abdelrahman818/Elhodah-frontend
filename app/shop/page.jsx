@@ -1,4 +1,5 @@
 import ShopClient from "@/components/shop/ShopClient";
+import ApiUnavailableNotice from "@/components/shared/ApiUnavailableNotice";
 import {
   buildBreadcrumbStructuredData,
   buildCollectionStructuredData,
@@ -7,6 +8,7 @@ import {
 } from "@/lib/seo/metadata.mjs";
 import { isIndexableDeployment, siteOrigin } from "@/lib/seo/siteConfig.mjs";
 import {
+  ApiUnavailableError,
   getPublicCategories,
   getPublicProducts,
 } from "@/lib/serverCatalog";
@@ -17,7 +19,21 @@ const description =
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata() {
-  const productPage = await getPublicProducts({ page: 1, limit: 24 });
+  let productPage;
+  try {
+    productPage = await getPublicProducts({ page: 1, limit: 24 });
+  } catch (error) {
+    if (!(error instanceof ApiUnavailableError)) throw error;
+    return createPageMetadata({
+      title: "تسوق مفروشات السرير",
+      description,
+      canonicalPath: "/shop",
+      keywords: ["تسوق مفروشات السرير", "ملايات سرير", "مفروشات أونلاين"],
+      socialImage: "/hero.jpeg",
+      siteOrigin,
+      indexable: false,
+    });
+  }
   return createPageMetadata({
     title: "تسوق مفروشات السرير",
     description,
@@ -30,10 +46,18 @@ export async function generateMetadata() {
 }
 
 export default async function ShopPage() {
-  const [categories, productPage] = await Promise.all([
-    getPublicCategories(),
-    getPublicProducts({ page: 1, limit: 24 }),
-  ]);
+  let categories;
+  let productPage;
+  try {
+    [categories, productPage] = await Promise.all([
+      getPublicCategories(),
+      getPublicProducts({ page: 1, limit: 24 }),
+    ]);
+  } catch (error) {
+    if (!(error instanceof ApiUnavailableError)) throw error;
+    console.error("Shop catalog is unavailable:", error.message);
+    return <ApiUnavailableNotice />;
+  }
   const collectionData =
     productPage.products.length > 0
       ? buildCollectionStructuredData({
