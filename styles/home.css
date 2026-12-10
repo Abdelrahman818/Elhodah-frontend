@@ -5,7 +5,7 @@
     linear-gradient(
       hsl(160deg 90% 5% / 75%),
       hsl(172deg 90% 5% / 75%)),
-      url("/hero.jpg") center/cover no-repeat;
+      url("/hero.jpeg") center/cover no-repeat;
   display: flex;
   align-items: center;
   justify-content: center;

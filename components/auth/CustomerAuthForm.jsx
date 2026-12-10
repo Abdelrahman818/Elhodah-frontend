@@ -5,8 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 import { toast } from "react-hot-toast";
-import { endPoints } from "@/config";
+import {
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  signInWithEmailAndPassword,
+  updateProfile,
+} from "firebase/auth";
 import { useUser } from "@/context/UserContext";
+import { getFirebaseAuth } from "@/lib/firebase";
 
 function getRedirectPath() {
   const redirect = new URLSearchParams(window.location.search).get("redirect");
@@ -23,16 +29,29 @@ function getRedirectPath() {
 }
 
 function getFriendlyAuthError(error) {
-  return error?.message || "تعذر تسجيل الدخول حالياً. حاول مرة أخرى.";
+  const messages = {
+    "auth/email-already-in-use": "هذا البريد مسجل بالفعل. سجّل الدخول باستخدامه.",
+    "auth/invalid-credential": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+    "auth/invalid-email": "يرجى إدخال بريد إلكتروني صحيح.",
+    "auth/too-many-requests": "محاولات كثيرة. انتظر قليلاً ثم حاول مرة أخرى.",
+    "auth/weak-password": "استخدم كلمة مرور لا تقل عن 6 أحرف.",
+  };
+  return messages[error?.code] || error?.message || "تعذر تسجيل الدخول حالياً. حاول مرة أخرى.";
 }
 
 export default function CustomerAuthForm({ mode }) {
   const isRegister = mode === "register";
   const router = useRouter();
-  const { user, accessToken, loading: authLoading, establishSession } = useUser();
+  const {
+    user,
+    accessToken,
+    loading: authLoading,
+    establishFirebaseSession,
+  } = useUser();
   const [form, setForm] = useState({ name: "", email: "", password: "" });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [verificationUser, setVerificationUser] = useState(null);
 
   useEffect(() => {
     if (!authLoading && user && accessToken) {
@@ -49,23 +68,59 @@ export default function CustomerAuthForm({ mode }) {
 
     setLoading(true);
     try {
-      const response = await fetch(isRegister ? endPoints.signup : endPoints.login, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...(isRegister ? { name: form.name.trim() } : {}),
-          email: form.email,
-          password: form.password,
-        }),
-      });
-      const result = await response.json();
-      if (!response.ok || !result.successful || !result.data?.token) {
-        throw new Error(result.msg || "تعذر تسجيل الدخول حالياً");
+      const auth = getFirebaseAuth();
+      const credential = isRegister
+        ? await createUserWithEmailAndPassword(auth, form.email.trim(), form.password)
+        : await signInWithEmailAndPassword(auth, form.email.trim(), form.password);
+
+      if (isRegister) {
+        await updateProfile(credential.user, { displayName: form.name.trim() });
       }
-      const profile = await establishSession(result.data.token);
+      if (!credential.user.emailVerified) {
+        await sendEmailVerification(credential.user);
+        setVerificationUser(credential.user);
+        toast.success("أرسلنا رابط تأكيد إلى بريدك الإلكتروني");
+        return;
+      }
+
+      const profile = await establishFirebaseSession(credential.user);
       if (!profile) throw new Error("تعذر تحميل بيانات الحساب");
 
       toast.success(isRegister ? "تم إنشاء الحساب وتسجيل الدخول بنجاح" : "تم تسجيل الدخول بنجاح");
+      router.replace(getRedirectPath());
+      router.refresh();
+    } catch (error) {
+      console.error("Customer authentication failed:", error);
+      toast.error(getFriendlyAuthError(error));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!verificationUser) return;
+    setLoading(true);
+    try {
+      await sendEmailVerification(verificationUser);
+      toast.success("أعدنا إرسال رابط التأكيد");
+    } catch (error) {
+      toast.error(getFriendlyAuthError(error));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifiedEmail = async () => {
+    if (!verificationUser) return;
+    setLoading(true);
+    try {
+      await verificationUser.reload();
+      if (!verificationUser.emailVerified) {
+        throw new Error("لم يتم تأكيد البريد بعد. افتح رابط التأكيد ثم حاول مرة أخرى.");
+      }
+      const profile = await establishFirebaseSession(verificationUser);
+      if (!profile) throw new Error("تعذر تحميل بيانات الحساب");
+      toast.success("تم تسجيل الدخول بنجاح");
       router.replace(getRedirectPath());
       router.refresh();
     } catch (error) {
@@ -99,58 +154,83 @@ export default function CustomerAuthForm({ mode }) {
             : "سجّل الدخول لمتابعة سلتك وطلباتك."}
         </p>
 
-        <form onSubmit={handleEmailSubmit} className="space-y-4">
-          {isRegister && (
-            <Input
-              label="الاسم"
-              name="name"
-              value={form.name}
-              onChange={handleChange}
-              autoComplete="name"
-            />
-          )}
-          <Input
-            label="البريد الإلكتروني"
-            type="email"
-            name="email"
-            value={form.email}
-            onChange={handleChange}
-            autoComplete="email"
-          />
-          <label className="flex flex-col">
-            <span className="mb-1 text-sm font-medium text-gray-700">كلمة المرور</span>
-            <span className="relative">
-              <input
-                type={showPassword ? "text" : "password"}
-                name="password"
-                value={form.password}
+        {verificationUser ? (
+          <div className="space-y-4 text-center">
+            <p className="text-sm leading-7 text-gray-700">
+              أرسلنا رابط تأكيد إلى <strong dir="ltr">{verificationUser.email}</strong>.
+              افتح الرابط في بريدك، ثم اضغط على الزر أدناه.
+            </p>
+            <button
+              type="button"
+              onClick={handleVerifiedEmail}
+              disabled={loading}
+              className="w-full rounded-lg bg-emerald-700 py-3 text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {loading ? "جارٍ التحقق..." : "أكدت بريدي الإلكتروني"}
+            </button>
+            <button
+              type="button"
+              onClick={handleResendVerification}
+              disabled={loading}
+              className="w-full rounded-lg border border-emerald-700 py-3 text-emerald-800 transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              إعادة إرسال رابط التأكيد
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleEmailSubmit} className="space-y-4">
+            {isRegister && (
+              <Input
+                label="الاسم"
+                name="name"
+                value={form.name}
                 onChange={handleChange}
-                autoComplete={isRegister ? "new-password" : "current-password"}
-                minLength={8}
-                maxLength={72}
-                required
-                className="w-full rounded-lg border border-gray-300 px-4 py-2 pl-12 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                autoComplete="name"
               />
-              <button
-                type="button"
-                onClick={() => setShowPassword((visible) => !visible)}
-                aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
-                aria-pressed={showPassword}
-                className="absolute left-2 top-1/2 -translate-y-1/2 rounded-md p-2 text-gray-500 hover:bg-gray-100"
-              >
-                {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
-              </button>
-            </span>
-          </label>
+            )}
+            <Input
+              label="البريد الإلكتروني"
+              type="email"
+              name="email"
+              value={form.email}
+              onChange={handleChange}
+              autoComplete="email"
+            />
+            <label className="flex flex-col">
+              <span className="mb-1 text-sm font-medium text-gray-700">كلمة المرور</span>
+              <span className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  name="password"
+                  value={form.password}
+                  onChange={handleChange}
+                  autoComplete={isRegister ? "new-password" : "current-password"}
+                  minLength={8}
+                  maxLength={72}
+                  required
+                  className="w-full rounded-lg border border-gray-300 px-4 py-2 pl-12 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                  aria-pressed={showPassword}
+                  className="absolute left-2 top-1/2 -translate-y-1/2 rounded-md p-2 text-gray-500 hover:bg-gray-100"
+                >
+                  {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                </button>
+              </span>
+            </label>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-lg bg-emerald-700 py-3 text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {loading ? "جارٍ التحقق..." : isRegister ? "إنشاء الحساب" : "تسجيل الدخول"}
-          </button>
-        </form>
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full rounded-lg bg-emerald-700 py-3 text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {loading ? "جارٍ التحقق..." : isRegister ? "إنشاء الحساب" : "تسجيل الدخول"}
+            </button>
+          </form>
+        )}
 
         <p className="mt-6 text-center text-sm text-gray-600">
           {isRegister ? "لديك حساب بالفعل؟" : "ليس لديك حساب؟"}{" "}

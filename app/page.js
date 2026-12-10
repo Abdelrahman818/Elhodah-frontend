@@ -21,7 +21,7 @@ export const metadata = createPageMetadata({
     "تسوّق مفروشات السرير من الهدى. اكتشف المنتجات المتاحة، راجع تفاصيلها، وأكمل طلبك بخطوات واضحة.",
   canonicalPath: "/",
   keywords: ["مفروشات السرير", "ملايات سرير", "تسوق مفروشات أونلاين"],
-  socialImage: "/hero.jpg",
+  socialImage: "/hero.jpeg",
   siteOrigin,
   indexable: isIndexableDeployment,
 });

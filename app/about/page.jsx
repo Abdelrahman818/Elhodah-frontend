@@ -19,7 +19,7 @@ export const metadata = createPageMetadata({
     "ملايات الهدى",
     "اختيار مقاس الملاية",
   ],
-  socialImage: "/hero.jpg",
+  socialImage: "/about.jpg",
   siteOrigin,
   indexable: isIndexableDeployment,
 });
@@ -113,7 +113,7 @@ export default function AboutPage() {
           </div>
           <div className="relative aspect-[6/5] overflow-hidden rounded-xl bg-gray-100">
             <Image
-              src="/hero.jpg"
+              src="/about.jpg"
               alt="يد تثبّت طرف الملاية حول المرتبة"
               fill
               sizes="(max-width: 768px) 100vw, 50vw"

@@ -27,7 +27,7 @@ export const metadata = createPageMetadata({
     "دليل عملي للتسوق من الهدى، من تصفح مفروشات السرير وإضافتها إلى السلة حتى إتمام الطلب ومتابعته.",
   canonicalPath: "/help",
   keywords: ["مساعدة التسوق", "كيفية الطلب", "متابعة الطلب", "متجر الهدى"],
-  socialImage: "/hero.jpg",
+  socialImage: "/hero.jpeg",
   siteOrigin,
   indexable: isIndexableDeployment,
 });

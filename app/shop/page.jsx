@@ -23,7 +23,7 @@ export async function generateMetadata() {
     description,
     canonicalPath: "/shop",
     keywords: ["تسوق مفروشات السرير", "ملايات سرير", "مفروشات أونلاين"],
-    socialImage: "/hero.jpg",
+    socialImage: "/hero.jpeg",
     siteOrigin,
     indexable: isIndexableDeployment && productPage.products.length > 0,
   });

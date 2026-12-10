@@ -1,7 +1,9 @@
 "use client";
 
 import { endPoints } from "@/config";
-import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
+import { onAuthStateChanged, signOut } from "firebase/auth";
+import { getFirebaseAuth } from "@/lib/firebase";
 import { clearAccessToken, getAccessToken, saveAccessToken } from "@/lib/authToken";
 
 const UserContext = createContext(undefined);
@@ -11,6 +13,9 @@ export const UserProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [accessToken, setAccessToken] = useState(null);
+  const sessionReady = useRef(false);
+  const suppressFirebaseRefresh = useRef(false);
+  const firebaseExchange = useRef(null);
 
   const getUserData = useCallback(async (token) => {
     try {
@@ -23,6 +28,7 @@ export const UserProvider = ({ children }) => {
       });
       const json = await res.json();
       if (res.status === 401) {
+        sessionReady.current = false;
         clearAccessToken();
         setUser(null);
         setAccessToken(null);
@@ -31,6 +37,7 @@ export const UserProvider = ({ children }) => {
       if (!res.ok || !json.successful) {
         throw new Error(json.msg || "Unable to load your account");
       }
+      sessionReady.current = true;
       setUser(json.data);
       return json.data;
     } catch (err) {
@@ -43,46 +50,141 @@ export const UserProvider = ({ children }) => {
     }
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    const handleSessionExpired = () => {
-      setUser(null);
-      setAccessToken(null);
-      setLoading(false);
-    };
-    window.addEventListener("elhoda:session-expired", handleSessionExpired);
-    Promise.resolve().then(() => {
-      if (!active) return;
-      const token = getAccessToken();
-      if (token) {
-        setAccessToken(token);
-        return getUserData(token);
-      }
-      setLoading(false);
-    }).catch((err) => {
-      if (!active) return;
-      setError(err.message);
-      setLoading(false);
-    });
-
-    return () => {
-      active = false;
-      window.removeEventListener("elhoda:session-expired", handleSessionExpired);
-    };
-  }, [getUserData]);
-
   const establishSession = useCallback(async (token) => {
     saveAccessToken(token);
     setAccessToken(token);
     const profile = await getUserData(token);
     if (!profile) {
-      clearAccessToken();
-      setAccessToken(null);
+      sessionReady.current = false;
+      if (!getAccessToken()) setAccessToken(null);
     }
     return profile;
   }, [getUserData]);
 
+  const establishFirebaseSession = useCallback(async (firebaseUser) => {
+    if (!firebaseUser?.emailVerified) {
+      throw new Error("يرجى تأكيد بريدك الإلكتروني قبل تسجيل الدخول");
+    }
+    if (firebaseExchange.current) return firebaseExchange.current;
+
+    const exchange = (async () => {
+      const idToken = await firebaseUser.getIdToken(true);
+      const response = await fetch(endPoints.firebaseSession, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.successful || !result.data?.token) {
+        throw new Error(result.msg || "تعذر تسجيل الدخول باستخدام Firebase");
+      }
+      return establishSession(result.data.token);
+    })();
+
+    firebaseExchange.current = exchange;
+    try {
+      return await exchange;
+    } finally {
+      if (firebaseExchange.current === exchange) firebaseExchange.current = null;
+    }
+  }, [establishSession]);
+
+  useEffect(() => {
+    let active = true;
+    let unsubscribe;
+
+    const authenticateFirebaseUser = async (firebaseUser) => {
+      if (!active) return;
+      if (sessionReady.current && getAccessToken()) {
+        setLoading(false);
+        return;
+      }
+      if (!firebaseUser) {
+        setUser(null);
+        setAccessToken(null);
+        setLoading(false);
+        return;
+      }
+      if (!firebaseUser.emailVerified) {
+        setUser(null);
+        setAccessToken(null);
+        setError("يرجى تأكيد بريدك الإلكتروني قبل تسجيل الدخول");
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const profile = await establishFirebaseSession(firebaseUser);
+        if (!active) return;
+        if (!profile) setError("تعذر تحميل بيانات الحساب");
+      } catch (authError) {
+        if (!active) return;
+        setError(authError.message);
+        setUser(null);
+        setAccessToken(null);
+        setLoading(false);
+      }
+    };
+
+    const handleSessionExpired = () => {
+      sessionReady.current = false;
+      setUser(null);
+      setAccessToken(null);
+      if (suppressFirebaseRefresh.current) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const firebaseUser = getFirebaseAuth().currentUser;
+        if (firebaseUser) {
+          authenticateFirebaseUser(firebaseUser);
+        } else {
+          setLoading(false);
+        }
+      } catch {
+        setLoading(false);
+      }
+    };
+
+    window.addEventListener("elhoda:session-expired", handleSessionExpired);
+
+    const restoreSession = async () => {
+      const token = getAccessToken();
+      if (token) {
+        setAccessToken(token);
+        await getUserData(token);
+      }
+      if (!active) return;
+
+      try {
+        unsubscribe = onAuthStateChanged(getFirebaseAuth(), authenticateFirebaseUser, (authError) => {
+          if (!active) return;
+          setError(authError.message);
+          setLoading(false);
+        });
+      } catch (authError) {
+        if (!active) return;
+        if (!sessionReady.current) setError(authError.message);
+        setLoading(false);
+      }
+    };
+
+    restoreSession().catch((authError) => {
+      if (!active) return;
+      setError(authError.message);
+      setLoading(false);
+    });
+
+    return () => {
+      active = false;
+      unsubscribe?.();
+      window.removeEventListener("elhoda:session-expired", handleSessionExpired);
+    };
+  }, [establishFirebaseSession, getUserData]);
+
   const logout = async () => {
+    suppressFirebaseRefresh.current = true;
     try {
       if (accessToken) {
         const response = await fetch(endPoints.logout, {
@@ -91,13 +193,21 @@ export const UserProvider = ({ children }) => {
         });
         if (!response.ok) throw new Error("Unable to invalidate the API session");
       }
-    } catch (error) {
-      console.error("Logout error:", error);
-      setError(error.message);
+    } catch (logoutError) {
+      console.error("Logout error:", logoutError);
+      setError(logoutError.message);
     } finally {
+      try {
+        const auth = getFirebaseAuth();
+        if (auth.currentUser) await signOut(auth);
+      } catch (authError) {
+        console.error("Firebase logout error:", authError);
+      }
+      sessionReady.current = false;
       clearAccessToken();
       setUser(null);
       setAccessToken(null);
+      suppressFirebaseRefresh.current = false;
     }
   };
 
@@ -108,6 +218,7 @@ export const UserProvider = ({ children }) => {
     isLoggedIn: !!user,
     accessToken,
     establishSession,
+    establishFirebaseSession,
     refreshUser: async (token = accessToken) => {
       if (!token) return null;
       return getUserData(token);

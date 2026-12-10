@@ -6,15 +6,6 @@ export default function Hero() {
       <div className="hero-overlay" />
 
       <div className="hero-content">
-        {/* <Image
-          src="/hero.jpg"
-          alt="El-Hodah Logo"
-          width={220}
-          height={120}
-          className="hero-logo opacity-80"
-          priority
-        /> */}
-
         <h1 className="hero-title">راحة تليق بنومك</h1>
 
         <p className="hero-subtitle">
