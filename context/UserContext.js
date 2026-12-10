@@ -69,12 +69,30 @@ export const UserProvider = ({ children }) => {
 
     const exchange = (async () => {
       const idToken = await firebaseUser.getIdToken(true);
-      const response = await fetch(endPoints.firebaseSession, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idToken }),
-      });
-      const result = await response.json();
+      let response;
+      try {
+        response = await fetch(endPoints.firebaseSession, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ idToken }),
+        });
+      } catch {
+        throw new Error("تعذر الوصول إلى خادم تسجيل الدخول. تحقق من NEXT_PUBLIC_API_URL وأن خادم API يعمل.");
+      }
+
+      const contentType = response.headers.get("content-type") || "";
+      if (!contentType.toLowerCase().includes("application/json")) {
+        throw new Error(response.status === 404
+          ? "مسار Firebase غير موجود في خادم API. انشر تحديث API الذي يضيف /api/auth/firebase."
+          : "خادم تسجيل الدخول أعاد صفحة بدلاً من بيانات API. تحقق من NEXT_PUBLIC_API_URL.");
+      }
+
+      let result;
+      try {
+        result = await response.json();
+      } catch {
+        throw new Error("خادم تسجيل الدخول أعاد بيانات غير صالحة. تحقق من نشر /api/auth/firebase.");
+      }
       if (!response.ok || !result.successful || !result.data?.token) {
         throw new Error(result.msg || "تعذر تسجيل الدخول باستخدام Firebase");
       }
