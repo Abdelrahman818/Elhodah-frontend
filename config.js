@@ -7,8 +7,8 @@ export const BASE_API_URL = (
 export const endPoints = {
   login: `${BASE_API_URL}/api/auth/login`,
   signup: `${BASE_API_URL}/api/auth/signup`,
-  firebaseSession: `${BASE_API_URL}/api/auth/firebase`,
   logout: `${BASE_API_URL}/api/auth/logout`,
+  sessionCheck: `${BASE_API_URL}/api/auth/firebase`,
   getCurrentUser: `${BASE_API_URL}/api/auth/getCurrentUser`,
   products: `${BASE_API_URL}/api/products`,
   categories: (id) => `${BASE_API_URL}/api/categories${id ? '/' + id : ''}`,

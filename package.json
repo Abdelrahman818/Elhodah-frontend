@@ -11,7 +11,6 @@
   },
   "dependencies": {
     "dayjs": "^1.11.19",
-    "firebase": "^11.10.0",
     "lottie": "^0.0.1",
     "lottie-react": "^2.4.1",
     "lucide-react": "^0.555.0",
