@@ -1,7 +1,9 @@
 "use client";
 
-import { Facebook, Instagram } from "lucide-react";
 import Link from "next/link";
+import { Mail, Phone } from "lucide-react";
+import { contactInfo } from "@/constants/contactInfo";
+import { socialLinks } from "@/constants/socialLinks";
 
 export default function Footer() {
   return (
@@ -19,25 +21,37 @@ export default function Footer() {
               <li><Link href="/shop">المتجر</Link></li>
               <li><Link href="/about">من نحن</Link></li>
               <li><Link href="/contact">تواصل معنا</Link></li>
+              <li><Link href="/help">مركز المساعدة</Link></li>
+              <li><Link href="/track">تتبع الطلب</Link></li>
               <li><Link href="/ourTerms">الشروط والأحكام</Link></li>
             </ul>
           </nav>
 
-          <section className="site-footer__social" aria-labelledby="footer-social">
-            <h3 id="footer-social">تابعنا</h3>
+          <section className="site-footer__social" aria-labelledby="footer-contact">
+            <h3 id="footer-contact">تواصل معنا</h3>
+            <div className="site-footer__contact-links">
+              <a href={contactInfo.phoneHref} aria-label={`اتصل بنا على ${contactInfo.phoneNumber}`}>
+                <Phone size={16} aria-hidden="true" />
+                <bdi dir="ltr">{contactInfo.phoneNumber}</bdi>
+              </a>
+              <a href={contactInfo.emailHref} aria-label={`راسلنا على ${contactInfo.email}`}>
+                <Mail size={16} aria-hidden="true" />
+                <bdi dir="ltr">{contactInfo.email}</bdi>
+              </a>
+            </div>
+            <h3 id="footer-social" className="site-footer__follow-heading">تابعنا</h3>
             <div className="site-footer__social-links">
-              <Link
-                href="https://www.facebook.com/share/1FAUmrVNJh/?mibextid=wwXIfr"
-                aria-label="تابعنا على فيسبوك"
-              >
-                <Facebook size={20} aria-hidden="true" />
-              </Link>
-              <Link
-                href="https://www.instagram.com/el.hoda.eg?igsh=MXZ4dHc0aXVnZXl5bw%3D%3D&utm_source=qr"
-                aria-label="تابعنا على إنستغرام"
-              >
-                <Instagram size={20} aria-hidden="true" />
-              </Link>
+              {socialLinks.map(({ name, href, ariaLabel, Icon }) => (
+                <a
+                  key={name}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={ariaLabel}
+                >
+                  <Icon size={20} aria-hidden="true" />
+                </a>
+              ))}
             </div>
           </section>
         </div>

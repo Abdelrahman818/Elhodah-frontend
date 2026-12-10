@@ -1,271 +1,99 @@
-"use client";
+import { notFound } from "next/navigation";
+import ProductDetailsClient from "@/components/shop/ProductDetailsClient";
+import {
+  buildBreadcrumbStructuredData,
+  buildProductStructuredData,
+  cleanMetadataText,
+  createPageMetadata,
+  serializeJsonLd,
+} from "@/lib/seo/metadata.mjs";
+import { isIndexableDeployment, siteOrigin } from "@/lib/seo/siteConfig.mjs";
+import { getImageUrl } from "@/lib/imageUrl";
+import { getPublicProduct } from "@/lib/serverCatalog";
 
-import { useParams, useRouter } from "next/navigation";
-import { useState, useEffect } from "react";
-import { ShoppingCart, Loader2 } from "lucide-react";
-import { useMain } from "@/context/MainContext";
-import { endPoints } from "@/config";
-import { toast } from "react-hot-toast";
-import { useUser } from "@/context/UserContext";
-import { CATALOG_IMAGE_FALLBACK, getImageUrl } from "@/lib/imageUrl";
+export const dynamic = "force-dynamic";
 
-export default function ItemPage() {
-  const { id } = useParams();
-  const router = useRouter();
-  const [product, setProduct] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [errorCode, setErrorCode] = useState(null);
+async function getProductData(id) {
+  const product = await getPublicProduct(id);
+  if (!product) return null;
 
-  const { addToCart } = useMain();
-  const { user } = useUser();
-  const [isCartLoading, setIsCartLoading] = useState(false);
-  const [selectedSize, setSelectedSize] = useState("");
-  const [selectedColor, setSelectedColor] = useState("");
-
-  // Get product ID (handle both id and _id for API compatibility)
-  const productId = product?._id;
-
-  const handleAddToCart = async () => {
-    if (!user) {
-      router.push(`/auth/login?redirect=${encodeURIComponent("/checkout/cart")}`);
-      return;
-    }
-    if (product.colors?.length > 0 && !selectedColor) {
-      toast.error("يرجى اختيار اللون");
-      return;
-    }
-
-    if (product.size?.length > 0 && !selectedSize) {
-      toast.error("يرجى اختيار المقاس");
-      return;
-    }
-
-    setIsCartLoading(true);
-    try {
-      const res = await addToCart(productId, 1, selectedColor, selectedSize);
-      if (res.successful) {
-        toast.success("تمت الإضافة إلى السلة بنجاح ✅");
-      } else {
-        toast.error(res.msg || "فشلت عملية الإضافة");
-      }
-    } catch {
-      toast.error("حدث خطأ ما");
-    } finally {
-      setIsCartLoading(false);
-    }
-  };
-
-  const [isBuyNowLoading, setIsBuyNowLoading] = useState(false);
-
-  const handleBuyNow = async () => {
-    if (!user) {
-      router.push(`/auth/login?redirect=${encodeURIComponent("/checkout/confirm")}`);
-      return;
-    }
-    if (product.colors?.length > 0 && !selectedColor) {
-      toast.error("يرجى اختيار اللون");
-      return;
-    }
-
-    if (product.size?.length > 0 && !selectedSize) {
-      toast.error("يرجى اختيار المقاس");
-      return;
-    }
-
-    setIsBuyNowLoading(true);
-    try {
-      const res = await addToCart(productId, 1, selectedColor, selectedSize);
-      if (res.successful) {
-        toast.success("تمت الإضافة، جاري التحويل لإتمام الطلب...");
-        router.push("/checkout/confirm");
-      } else {
-        toast.error(res.msg || "فشلت عملية الإضافة");
-      }
-    } catch {
-      toast.error("حدث خطأ ما");
-    } finally {
-      setIsBuyNowLoading(false);
-    }
-  };
-
-  const fetchProduct = async () => {
-    try {
-      setLoading(true);
-      const res = await fetch(endPoints.getProduct(id));
-      const json = await res.json();
-
-      if (res.ok && json.successful && json.data) {
-        setProduct(json.data);
-      } else {
-        setErrorCode(404);
-      }
-    } catch (err) {
-      console.error("Fetch product error:", err);
-      setErrorCode(500);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (id) {
-      fetchProduct();
-    }
-  }, [id]);
-
-  useEffect(() => {
-    setSelectedColor(product?.colors?.length === 1 ? product.colors[0] : "");
-    setSelectedSize(product?.size?.length === 1 ? product.size[0] : "");
-  }, [product]);
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center text-gray-500 gap-4">
-        <Loader2 className="animate-spin text-emerald-700" size={40} />
-        <span>جاري تحميل المنتج...</span>
-      </div>
-    );
+  const title = cleanMetadataText(product.title, 200);
+  const price = Number(product.salePrice ?? product.price);
+  if (!product._id || !title || !Number.isFinite(price) || price < 0) {
+    throw new Error(`Public product ${id} is missing required SEO/catalog fields.`);
   }
 
-  if (errorCode || !product) {
-    return (
-      <div className="min-h-screen flex items-center justify-center text-gray-500">
-        {errorCode === 404 ? "المنتج غير موجود" : "عذراً، حدث خطأ أثناء تحميل المنتج"}
-      </div>
-    );
+  return product;
+}
+
+export async function generateMetadata({ params }) {
+  const { id } = await params;
+  const product = await getProductData(id);
+
+  if (!product) {
+    return createPageMetadata({
+      title: "المنتج غير موجود",
+      description: "هذا المنتج غير متاح في متجر الهدى.",
+      siteOrigin,
+      indexable: false,
+    });
   }
+
+  const title = cleanMetadataText(product.title, 200);
+  if (!title) {
+    throw new Error(`Public product ${id} is missing a title.`);
+  }
+
+  const description =
+    cleanMetadataText(product.desc) ||
+    `تعرّف على تفاصيل ${title} وسعره والخيارات المتاحة في متجر الهدى.`;
+  const path = `/shop/item/${encodeURIComponent(String(id))}`;
+
+  return createPageMetadata({
+    title,
+    description,
+    canonicalPath: path,
+    keywords: [title, product.category, "مفروشات السرير"].filter(Boolean),
+    socialImage: getImageUrl(product.images, 1200),
+    siteOrigin,
+    indexable: isIndexableDeployment,
+  });
+}
+
+export default async function ProductPage({ params }) {
+  const { id } = await params;
+  const product = await getProductData(id);
+  if (!product) notFound();
+
+  const productImages = Array.isArray(product.images)
+    ? product.images.map((image) => getImageUrl(image, 1200)).filter(Boolean)
+    : [];
+  const productData = buildProductStructuredData(product, {
+    siteOrigin,
+    imageUrls: productImages,
+  });
+  const breadcrumbData = buildBreadcrumbStructuredData(
+    [
+      { name: "الرئيسية", path: "/" },
+      { name: "المتجر", path: "/shop" },
+      {
+        name: cleanMetadataText(product.title, 200),
+        path: `/shop/item/${encodeURIComponent(String(id))}`,
+      },
+    ],
+    siteOrigin
+  );
 
   return (
-    <main className="min-h-screen bg-gray-50 py-12">
-      {/* Breadcrumb */}
-      <div className="max-w-6xl mx-auto px-4 mb-6">
-        <nav className="text-sm flex items-center gap-2 text-gray-500">
-          <button onClick={() => router.push("/")} className="hover:text-emerald-700 transition">الرئيسية</button>
-          <span>/</span>
-          <button onClick={() => router.push("/shop")} className="hover:text-emerald-700 transition">المتجر</button>
-          <span>/</span>
-          <span className="text-gray-900 font-medium truncate max-w-[200px]">{product.title}</span>
-        </nav>
-      </div>
-
-      <div className="max-w-6xl mx-auto px-4 grid grid-cols-1 md:grid-cols-2 gap-12">
-
-        {/* Image */}
-        <div className="bg-white rounded-xl shadow-md overflow-hidden flex items-center justify-center min-h-[400px]">
-          <img
-            src={getImageUrl(product.images, 1200) || CATALOG_IMAGE_FALLBACK}
-            alt={product.title}
-            className="w-full h-full object-cover"
-            onError={(event) => { event.currentTarget.src = CATALOG_IMAGE_FALLBACK; }}
-          />
-        </div>
-
-        {/* Details */}
-        <div className="flex flex-col">
-          <span className="text-sm text-gray-500 mb-2">
-            {product.category}
-          </span>
-
-          <h1 className="text-3xl md:text-4xl font-bold text-gray-800 mb-4">
-            {product.title}
-          </h1>
-
-          <p className="text-gray-600 mb-6 leading-relaxed">
-            {product.desc}
-          </p>
-
-          {/* Color Selection */}
-          {product.colors && product.colors.length > 0 && (
-            <div className="mb-6">
-              <h3 className="text-sm font-semibold text-gray-700 mb-3">اختر اللون:</h3>
-              <div className="flex flex-wrap gap-3">
-                {product.colors.map((color) => (
-                  <button
-                    key={color}
-                    onClick={() => setSelectedColor(color)}
-                    className={`px-4 py-2 rounded-lg border transition ${selectedColor === color
-                      ? "border-emerald-700 bg-emerald-50 text-emerald-700"
-                      : "border-gray-200 hover:border-gray-300 text-gray-600"
-                      }`}
-                  >
-                    {color}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Size Selection */}
-          {product.size && product.size.length > 0 && (
-            <div className="mb-8">
-              <h3 className="text-sm font-semibold text-gray-700 mb-3">اختر المقاس:</h3>
-              <div className="flex flex-wrap gap-3">
-                {product.size.map((size) => (
-                  <button
-                    key={size}
-                    onClick={() => setSelectedSize(size)}
-                    className={`min-w-[50px] h-10 flex items-center justify-center rounded-lg border transition ${selectedSize === size
-                      ? "border-emerald-700 bg-emerald-50 text-emerald-700"
-                      : "border-gray-200 hover:border-gray-300 text-gray-600"
-                      }`}
-                  >
-                    {size}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="text-2xl font-bold text-emerald-700 mb-6">
-            {product.price} جنيه
-          </div>
-
-          {/* Actions */}
-          <div className="flex gap-4 mb-8">
-            <button
-              onClick={handleAddToCart}
-              disabled={isCartLoading || isBuyNowLoading || product.stock === false}
-              className="flex-1 flex items-center justify-center gap-2 border-2 border-emerald-700 text-emerald-700 font-semibold py-3 rounded-lg hover:bg-emerald-50 transition disabled:opacity-50"
-              title={(!selectedColor && product.colors?.length > 0) || (!selectedSize && product.size?.length > 0) ? "يرجى اختيار المقاس واللون" : ""}
-            >
-              {isCartLoading ? (
-                <Loader2 className="animate-spin" size={20} />
-              ) : (
-                <>
-                  <ShoppingCart size={20} />
-                  أضف إلى السلة
-                </>
-              )}
-            </button>
-
-            <button
-              onClick={handleBuyNow}
-              disabled={isCartLoading || isBuyNowLoading || product.stock === false}
-              className="flex-1 flex items-center justify-center gap-2 bg-emerald-700 text-white font-semibold py-3 rounded-lg hover:bg-emerald-800 transition disabled:opacity-50"
-              title={(!selectedColor && product.colors?.length > 0) || (!selectedSize && product.size?.length > 0) ? "يرجى اختيار المقاس واللون" : ""}
-            >
-              {isBuyNowLoading ? (
-                <Loader2 className="animate-spin" size={20} />
-              ) : (
-                <>
-                  اشتري الآن
-                </>
-              )}
-            </button>
-
-          </div>
-          {product.stock === false && (
-            <p className="text-red-600 font-medium mb-6">هذا المنتج غير متاح حالياً</p>
-          )}
-
-          {/* Extra Info */}
-          <ul className="text-sm text-gray-600 space-y-2">
-            <li>✔️ خامة عالية الجودة</li>
-            <li>✔️ متاح فحص المنتج عند الاستلام</li>
-            <li>✔️ استبدال خلال 14 يوم</li>
-          </ul>
-        </div>
-      </div>
-    </main>
+    <>
+      {[productData, breadcrumbData].filter(Boolean).map((data, index) => (
+        <script
+          key={index}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(data) }}
+        />
+      ))}
+      <ProductDetailsClient product={product} />
+    </>
   );
 }

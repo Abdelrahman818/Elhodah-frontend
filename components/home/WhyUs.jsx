@@ -1,31 +1,29 @@
-"use client";
-
 import { Truck, Shield, Tag, Smile } from "lucide-react";
 
 const benefitsData = [
   {
     id: 1,
     icon: <Truck className="w-12 h-12 text-emerald-700" />,
-    title: "توصيل سريع",
-    description: "نوصل طلبك في أسرع وقت ممكن، مباشرة لحد باب بيتك.",
+    title: "تفاصيل توصيل واضحة",
+    description: "راجع رسوم وخيارات التوصيل المتاحة لمنطقتك قبل تأكيد الطلب.",
   },
   {
     id: 2,
     icon: <Shield className="w-12 h-12 text-emerald-700" />,
-    title: "مدفوعات آمنة",
-    description: "نظام دفع آمن يحمي بياناتك وعملياتك المالية.",
+    title: "الدفع عند الاستلام",
+    description: "اختر الدفع عند الاستلام إذا كان متاحًا ضمن خيارات إتمام طلبك.",
   },
   {
     id: 3,
     icon: <Tag className="w-12 h-12 text-emerald-700" />,
-    title: "أفضل الأسعار",
-    description: "منتجات عالية الجودة بأسعار منافسة تناسب الجميع.",
+    title: "تفاصيل قبل الشراء",
+    description: "اطّلع على وصف كل منتج وسعره والخيارات المتاحة في صفحته.",
   },
   {
     id: 4,
     icon: <Smile className="w-12 h-12 text-emerald-700" />,
-    title: "رضا العملاء",
-    description: "رضاكم هدفنا، ونسعى لتجربة تسوق ممتعة وسلسة.",
+    title: "متابعة الطلب",
+    description: "راجع حالة طلبك من حسابك أو صفحة تتبع الطلب.",
   },
 ];
 

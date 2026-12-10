@@ -1,6 +1,3 @@
-"use client";
-
-// import Image from "next/image";
 import Link from "next/link";
 
 export default function Hero() {
@@ -10,7 +7,7 @@ export default function Hero() {
 
       <div className="hero-content">
         {/* <Image
-          src="/hero.png"
+          src="/hero.jpg"
           alt="El-Hodah Logo"
           width={220}
           height={120}

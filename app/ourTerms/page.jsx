@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function TermsPage() {
   return (
     <main className="min-h-screen bg-gray-50">
@@ -25,8 +27,9 @@ export default function TermsPage() {
           <div>
             <h2 className="text-2xl font-bold mb-3">2. المنتجات</h2>
             <p className="text-gray-600 leading-relaxed">
-              جميع المنتجات المعروضة على الموقع هي ملابس وإكسسوارات يتم وصفها
-              بدقة قدر الإمكان. قد تختلف الألوان قليلًا بسبب إعدادات الشاشات.
+              المنتجات المعروضة في المتجر هي مفروشات للسرير. راجع وصف كل منتج
+              وصوره والخيارات المتاحة في صفحته، وقد تختلف الألوان قليلًا بسبب
+              إعدادات الشاشات.
             </p>
           </div>
 
@@ -76,7 +79,14 @@ export default function TermsPage() {
             <h2 className="text-2xl font-bold mb-3">8. التواصل</h2>
             <p className="text-gray-600 leading-relaxed">
               في حال وجود أي استفسار بخصوص الشروط والأحكام، يرجى التواصل معنا
-              عبر صفحة <span className="font-medium">تواصل معنا</span>.
+              عبر صفحة{" "}
+              <Link
+                href="/contact"
+                className="font-medium text-emerald-800 underline underline-offset-4"
+              >
+                تواصل معنا
+              </Link>
+              .
             </p>
           </div>
 

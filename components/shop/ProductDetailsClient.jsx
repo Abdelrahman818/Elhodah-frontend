@@ -1,0 +1,227 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { ShoppingCart, Loader2 } from "lucide-react";
+import { useMain } from "@/context/MainContext";
+import { toast } from "react-hot-toast";
+import { useUser } from "@/context/UserContext";
+import { CATALOG_IMAGE_FALLBACK, getImageUrl } from "@/lib/imageUrl";
+
+export default function ProductDetailsClient({ product }) {
+  const router = useRouter();
+  const { addToCart } = useMain();
+  const { user } = useUser();
+  const [isCartLoading, setIsCartLoading] = useState(false);
+  const [selectedSize, setSelectedSize] = useState(
+    product.size?.length === 1 ? product.size[0] : ""
+  );
+  const [selectedColor, setSelectedColor] = useState(
+    product.colors?.length === 1 ? product.colors[0] : ""
+  );
+
+  const handleAddToCart = async () => {
+    if (!user) {
+      router.push(`/auth/login?redirect=${encodeURIComponent("/checkout/cart")}`);
+      return;
+    }
+    if (product.colors?.length > 0 && !selectedColor) {
+      toast.error("يرجى اختيار اللون");
+      return;
+    }
+
+    if (product.size?.length > 0 && !selectedSize) {
+      toast.error("يرجى اختيار المقاس");
+      return;
+    }
+
+    setIsCartLoading(true);
+    try {
+      const res = await addToCart(product._id, 1, selectedColor, selectedSize);
+      if (res.successful) {
+        toast.success("تمت الإضافة إلى السلة بنجاح");
+      } else {
+        toast.error(res.msg || "فشلت عملية الإضافة");
+      }
+    } catch {
+      toast.error("حدث خطأ ما");
+    } finally {
+      setIsCartLoading(false);
+    }
+  };
+
+  const [isBuyNowLoading, setIsBuyNowLoading] = useState(false);
+
+  const handleBuyNow = async () => {
+    if (!user) {
+      router.push(`/auth/login?redirect=${encodeURIComponent("/checkout/confirm")}`);
+      return;
+    }
+    if (product.colors?.length > 0 && !selectedColor) {
+      toast.error("يرجى اختيار اللون");
+      return;
+    }
+
+    if (product.size?.length > 0 && !selectedSize) {
+      toast.error("يرجى اختيار المقاس");
+      return;
+    }
+
+    setIsBuyNowLoading(true);
+    try {
+      const res = await addToCart(product._id, 1, selectedColor, selectedSize);
+      if (res.successful) {
+        toast.success("تمت الإضافة، جاري التحويل لإتمام الطلب...");
+        router.push("/checkout/confirm");
+      } else {
+        toast.error(res.msg || "فشلت عملية الإضافة");
+      }
+    } catch {
+      toast.error("حدث خطأ ما");
+    } finally {
+      setIsBuyNowLoading(false);
+    }
+  };
+
+  return (
+    <main className="min-h-screen bg-gray-50 py-12">
+      {/* Breadcrumb */}
+      <div className="max-w-6xl mx-auto px-4 mb-6">
+        <nav className="text-sm flex items-center gap-2 text-gray-500">
+          <Link href="/" className="hover:text-emerald-700 transition">الرئيسية</Link>
+          <span>/</span>
+          <Link href="/shop" className="hover:text-emerald-700 transition">المتجر</Link>
+          <span>/</span>
+          <span className="text-gray-900 font-medium truncate max-w-[200px]">{product.title}</span>
+        </nav>
+      </div>
+
+      <div className="max-w-6xl mx-auto px-4 grid grid-cols-1 md:grid-cols-2 gap-12">
+
+        {/* Image */}
+        <div className="relative min-h-[400px] overflow-hidden rounded-xl bg-white shadow-md">
+          <Image
+            src={getImageUrl(product.images, 1200) || CATALOG_IMAGE_FALLBACK}
+            alt={product.images?.length ? product.title : ""}
+            fill
+            sizes="(max-width: 768px) 100vw, 50vw"
+            unoptimized
+            className="object-contain"
+          />
+        </div>
+
+        {/* Details */}
+        <div className="flex flex-col">
+          <span className="text-sm text-gray-500 mb-2">
+            {product.category}
+          </span>
+
+          <h1 className="text-3xl md:text-4xl font-bold text-gray-800 mb-4">
+            {product.title}
+          </h1>
+
+          <p className="text-gray-600 mb-6 leading-relaxed">
+            {product.desc}
+          </p>
+
+          {/* Color Selection */}
+          {product.colors && product.colors.length > 0 && (
+            <div className="mb-6">
+              <h3 className="text-sm font-semibold text-gray-700 mb-3">اختر اللون:</h3>
+              <div className="flex flex-wrap gap-3">
+                {product.colors.map((color) => (
+                  <button
+                    key={color}
+                    onClick={() => setSelectedColor(color)}
+                    className={`px-4 py-2 rounded-lg border transition ${selectedColor === color
+                      ? "border-emerald-700 bg-emerald-50 text-emerald-700"
+                      : "border-gray-200 hover:border-gray-300 text-gray-600"
+                      }`}
+                  >
+                    {color}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Size Selection */}
+          {product.size && product.size.length > 0 && (
+            <div className="mb-8">
+              <h3 className="text-sm font-semibold text-gray-700 mb-3">اختر المقاس:</h3>
+              <div className="flex flex-wrap gap-3">
+                {product.size.map((size) => (
+                  <button
+                    key={size}
+                    onClick={() => setSelectedSize(size)}
+                    className={`min-w-[50px] h-10 flex items-center justify-center rounded-lg border transition ${selectedSize === size
+                      ? "border-emerald-700 bg-emerald-50 text-emerald-700"
+                      : "border-gray-200 hover:border-gray-300 text-gray-600"
+                      }`}
+                  >
+                    {size}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="text-2xl font-bold text-emerald-700 mb-6">
+            {product.salePrice ?? product.price} جنيه
+          </div>
+
+          {/* Actions */}
+          <div className="flex gap-4 mb-8">
+            <button
+              onClick={handleAddToCart}
+              disabled={isCartLoading || isBuyNowLoading || product.stock === false}
+              className="flex-1 flex items-center justify-center gap-2 border-2 border-emerald-700 text-emerald-700 font-semibold py-3 rounded-lg hover:bg-emerald-50 transition disabled:opacity-50"
+              title={(!selectedColor && product.colors?.length > 0) || (!selectedSize && product.size?.length > 0) ? "يرجى اختيار المقاس واللون" : ""}
+            >
+              {isCartLoading ? (
+                <Loader2 className="animate-spin" size={20} />
+              ) : (
+                <>
+                  <ShoppingCart size={20} />
+                  أضف إلى السلة
+                </>
+              )}
+            </button>
+
+            <button
+              onClick={handleBuyNow}
+              disabled={isCartLoading || isBuyNowLoading || product.stock === false}
+              className="flex-1 flex items-center justify-center gap-2 bg-emerald-700 text-white font-semibold py-3 rounded-lg hover:bg-emerald-800 transition disabled:opacity-50"
+              title={(!selectedColor && product.colors?.length > 0) || (!selectedSize && product.size?.length > 0) ? "يرجى اختيار المقاس واللون" : ""}
+            >
+              {isBuyNowLoading ? (
+                <Loader2 className="animate-spin" size={20} />
+              ) : (
+                <>
+                  اشتري الآن
+                </>
+              )}
+            </button>
+
+          </div>
+          {product.stock === false && (
+            <p className="text-red-600 font-medium mb-6">هذا المنتج غير متاح حالياً</p>
+          )}
+
+          <p className="text-sm text-gray-600">
+            راجع{" "}
+            <Link
+              href="/ourTerms"
+              className="font-medium text-emerald-800 underline underline-offset-4"
+            >
+              الشروط والأحكام
+            </Link>{" "}
+            لمعرفة تفاصيل الطلب والاستبدال.
+          </p>
+        </div>
+      </div>
+    </main>
+  );
+}

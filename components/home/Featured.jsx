@@ -1,40 +1,6 @@
-"use client";
+import ProductCard from "@/components/shop/ProductCard";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { endPoints } from "@/config";
-import { CATALOG_IMAGE_FALLBACK, getImageUrl } from "@/lib/imageUrl";
-
-
-export default function Featured() {
-  const [products, setProducts] = useState([]);
-  const router = useRouter();
-
-  const getFeaturedProducts = async () => {
-    try {
-      const res = await fetch(endPoints.getFeatured);
-      const json = await res.json();
-      if (!res.ok || !json.successful || !Array.isArray(json.data)) {
-        throw new Error(json.msg || "Failed to fetch featured products");
-      }
-      return json.data;
-    } catch (error) {
-      console.error("Failed to fetch featured products:", error.message);
-      return [];
-    }
-  };
-
-  useEffect(() => {
-    let active = true;
-    getFeaturedProducts().then((result) => {
-      if (active) setProducts(result);
-    });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
+export default function Featured({ products }) {
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       {/* عنوان القسم */}
@@ -44,32 +10,8 @@ export default function Featured() {
 
       {/* Grid المنتجات */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6">
-        {products.length > 0 && products?.map((product) => (
-          <div
-            key={product._id}
-            className="bg-white rounded-lg shadow-md overflow-hidden cursor-pointer group"
-            onClick={() => router.push(`/shop/item/${product._id}`)}
-          >
-            {/* صورة المنتج */}
-            <div className="relative">
-              <img
-                src={getImageUrl(product.images, 480) || CATALOG_IMAGE_FALLBACK}
-                alt={product.title}
-                className="w-full h-48 sm:h-56 md:h-64 object-cover group-hover:scale-105 transition-transform duration-300"
-                onError={(event) => { event.currentTarget.src = CATALOG_IMAGE_FALLBACK; }}
-              />
-            </div>
-
-            {/* تفاصيل المنتج */}
-            <div className="p-4 flex flex-col gap-2">
-              <h3 className="text-gray-800 font-semibold text-lg sm:text-xl">
-                {product.title}
-              </h3>
-              <p className="text-emerald-700 font-bold text-md sm:text-lg">
-                {product.price} جنيه
-              </p>
-            </div>
-          </div>
+        {products.map((product) => (
+          <ProductCard key={product._id} product={product} />
         ))}
       </div>
     </section>

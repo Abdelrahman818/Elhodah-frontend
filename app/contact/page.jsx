@@ -1,9 +1,11 @@
 "use client";
 
-import { Mail, Phone, MapPin } from "lucide-react";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { endPoints } from "@/config";
+import { contactInfo } from "@/constants/contactInfo";
+import { socialLinks } from "@/constants/socialLinks";
+import { Mail, Phone } from "lucide-react";
 
 export default function ContactPage() {
   const [formData, setFormData] = useState({
@@ -44,7 +46,7 @@ export default function ContactPage() {
         throw new Error(result.msg || "تعذر إرسال الرسالة. حاول مرة أخرى.");
       }
 
-      toast.success("شكراً! سنتواصل معك قريباً 🎉");
+      toast.success("شكراً! سنتواصل معك قريباً");
       setFormData({ fullName: "", email: "", subject: "", message: "" });
     } catch (error) {
       console.error("Contact form submission failed:", error);
@@ -69,30 +71,72 @@ export default function ContactPage() {
         
         {/* Contact Info */}
         <div>
-          <h2 className="text-2xl font-bold mb-6">
-            معلومات التواصل
-          </h2>
+          <h2 className="mb-3 text-2xl font-bold">تواصل مباشرة</h2>
 
-          <div className="space-y-4 text-gray-600">
-            <div className="flex items-center gap-3">
-              <Phone className="text-emerald-700" />
-              <span>+20 1XX XXX XXXX</span>
-            </div>
+          <p className="mb-6 leading-7 text-gray-600">
+            يمكنك الاتصال بنا أو مراسلتنا عبر البريد الإلكتروني بخصوص المنتجات
+            والطلبات.
+          </p>
 
-            <div className="flex items-center gap-3">
-              <Mail className="text-emerald-700" />
-              <span>support@elhoda.com</span>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <MapPin className="text-emerald-700" />
-              <span>القاهرة، مصر</span>
-            </div>
+          <div className="mb-8 grid gap-3 sm:grid-cols-2">
+            <a
+              href={contactInfo.phoneHref}
+              aria-label={`اتصل بنا على ${contactInfo.phoneNumber}`}
+              className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 text-gray-700 transition hover:border-emerald-700 hover:text-emerald-800"
+            >
+              <Phone className="shrink-0 text-emerald-700" size={22} aria-hidden="true" />
+              <span>
+                <span className="block font-semibold">اتصل بنا</span>
+                <bdi dir="ltr" className="block text-sm text-gray-500">
+                  {contactInfo.phoneNumber}
+                </bdi>
+              </span>
+            </a>
+            <a
+              href={contactInfo.emailHref}
+              aria-label={`راسلنا على ${contactInfo.email}`}
+              className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 text-gray-700 transition hover:border-emerald-700 hover:text-emerald-800"
+            >
+              <Mail className="shrink-0 text-emerald-700" size={22} aria-hidden="true" />
+              <span>
+                <span className="block font-semibold">البريد الإلكتروني</span>
+                <bdi dir="ltr" className="block break-all text-sm text-gray-500">
+                  {contactInfo.email}
+                </bdi>
+              </span>
+            </a>
           </div>
 
-          <p className="mt-8 text-gray-500">
-            يمكنك التواصل معنا بخصوص الطلبات، الشحن، الاستبدال،
-            أو أي استفسار آخر.
+          <h2 className="mb-3 text-2xl font-bold">تابع الهدى</h2>
+          <p className="mb-6 leading-7 text-gray-600">
+            تابع جديدنا على منصات التواصل، أو أرسل لنا رسالة من النموذج وسنراجع
+            استفسارك.
+          </p>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            {socialLinks.map(({ name, label, handle, href, Icon, ariaLabel }) => (
+              <a
+                key={name}
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={ariaLabel}
+                className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 text-gray-700 transition hover:border-emerald-700 hover:text-emerald-800"
+              >
+                <Icon className="shrink-0 text-emerald-700" size={22} aria-hidden="true" />
+                <span>
+                  <span className="block font-semibold">{label}</span>
+                  {handle && (
+                    <span className="block text-sm text-gray-500">{handle}</span>
+                  )}
+                </span>
+              </a>
+            ))}
+          </div>
+
+          <p className="mt-6 text-gray-500">
+            يمكنك التواصل معنا بخصوص المنتجات والطلبات والتوصيل أو أي استفسار
+            آخر.
           </p>
         </div>
 

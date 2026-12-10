@@ -12,6 +12,7 @@ import {
   LogIn,
   Mail,
   Menu,
+  PackageCheck,
   ShoppingBag,
   Store,
   UserPlus,
@@ -26,6 +27,7 @@ const menuLinks = [
   { href: "/shop", label: "المتجر", Icon: Store },
   { href: "/about", label: "من نحن", Icon: UsersRound },
   { href: "/contact", label: "تواصل معنا", Icon: Mail },
+  { href: "/track", label: "تتبع الطلب", Icon: PackageCheck },
   { href: "/ourTerms", label: "الشروط والأحكام", Icon: FileText },
   { href: "/help", label: "المساعدة", Icon: CircleHelp },
 ];

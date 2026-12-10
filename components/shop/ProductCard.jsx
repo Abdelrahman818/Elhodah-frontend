@@ -1,0 +1,30 @@
+import Image from "next/image";
+import Link from "next/link";
+import { CATALOG_IMAGE_FALLBACK, getImageUrl } from "@/lib/imageUrl";
+
+export default function ProductCard({ product, imageWidth = 480 }) {
+  const image = getImageUrl(product.images, imageWidth) || CATALOG_IMAGE_FALLBACK;
+  const price = product.salePrice ?? product.price;
+
+  return (
+    <Link
+      href={`/shop/item/${encodeURIComponent(String(product._id))}`}
+      className="group overflow-hidden rounded-xl bg-white text-right shadow-md transition hover:shadow-lg"
+    >
+      <div className="relative aspect-[4/3] overflow-hidden">
+        <Image
+          src={image}
+          alt={product.images?.length ? product.title : ""}
+          fill
+          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+          unoptimized
+          className="object-cover transition-transform duration-300 group-hover:scale-105"
+        />
+      </div>
+      <div className="p-4">
+        <h3 className="mb-1 font-semibold text-gray-800">{product.title}</h3>
+        <p className="font-bold text-emerald-700">{price} جنيه</p>
+      </div>
+    </Link>
+  );
+}
