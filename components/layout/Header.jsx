@@ -44,11 +44,10 @@ export default function Header({ bg = "" }) {
         {/* Logo */}
         <Link href="/" className="logo">
           <Image
-            src="/elhoda_logo.png"
+            src="/favicon.ico"
             alt="El-Hodah"
             width={120}
             height={60}
-            priority
           />
         </Link>
 
