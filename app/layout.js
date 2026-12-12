@@ -1,6 +1,6 @@
 import MetaPixel from "@/components/analytics/MetaPixel";
 import HelpShortcut from "@/components/layout/HelpShortcut";
-import { Analytics } from "@vercel/analytics/next"
+// import { Analytics } from "@vercel/analytics/next"
 import { MainProvider } from "@/context/MainContext";
 import { UserProvider } from "@/context/UserContext";
 import { contactInfo } from "@/constants/contactInfo";
@@ -65,7 +65,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="ar" dir="rtl">
       <body>
-        <Analytics>
+        // <Analytics>
           <Toaster
             position="top-center"
             reverseOrder={false}
@@ -87,7 +87,7 @@ export default function RootLayout({ children }) {
             </MainProvider>
           </UserProvider>
           <MetaPixel />
-        </Analytics>
+        // </Analytics>
       </body>
     </html>
   );
