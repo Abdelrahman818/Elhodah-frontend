@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -10,6 +11,7 @@ import {
   FileText,
   Home,
   LogIn,
+  LogOut,
   Mail,
   Menu,
   PackageCheck,
@@ -34,8 +36,18 @@ const menuLinks = [
 
 export default function Header({ bg = "" }) {
   const [open, setOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const router = useRouter();
   const { cart } = useMain();
-  const { user, loading: userLoading } = useUser();
+  const { user, loading: userLoading, logout } = useUser();
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    setOpen(false);
+    await logout();
+    router.replace("/auth/login?redirect=%2Fshop");
+    router.refresh();
+  };
 
   return (
     <header className={`header ${bg}`}>
@@ -106,16 +118,29 @@ export default function Header({ bg = "" }) {
                     </Link>
                   ))}
                 </div>
-                {!userLoading && !user && (
+                {!userLoading && (
                   <div className="mobile-menu-auth">
-                    <Link href="/auth/login" onClick={() => setOpen(false)}>
-                      <LogIn size={17} aria-hidden="true" />
-                      تسجيل الدخول
-                    </Link>
-                    <Link href="/auth/register" onClick={() => setOpen(false)}>
-                      <UserPlus size={17} aria-hidden="true" />
-                      إنشاء حساب
-                    </Link>
+                    {user ? (
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        disabled={loggingOut}
+                      >
+                        <LogOut size={17} aria-hidden="true" />
+                        {loggingOut ? "جارٍ تسجيل الخروج..." : "تسجيل الخروج"}
+                      </button>
+                    ) : (
+                      <>
+                        <Link href="/auth/login" onClick={() => setOpen(false)}>
+                          <LogIn size={17} aria-hidden="true" />
+                          تسجيل الدخول
+                        </Link>
+                        <Link href="/auth/register" onClick={() => setOpen(false)}>
+                          <UserPlus size={17} aria-hidden="true" />
+                          إنشاء حساب
+                        </Link>
+                      </>
+                    )}
                   </div>
                 )}
               </nav>

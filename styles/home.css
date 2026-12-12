@@ -333,7 +333,8 @@
   border-top: 1px solid rgba(244, 230, 208, 0.14);
 }
 
-.mobile-menu .mobile-menu-auth a {
+.mobile-menu .mobile-menu-auth a,
+.mobile-menu .mobile-menu-auth button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -348,7 +349,20 @@
   transition: background-color 0.18s ease, transform 0.18s ease;
 }
 
-.mobile-menu .mobile-menu-auth a:hover {
+.mobile-menu .mobile-menu-auth button {
+  grid-column: 1 / -1;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.mobile-menu .mobile-menu-auth button:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.mobile-menu .mobile-menu-auth a:hover,
+.mobile-menu .mobile-menu-auth button:hover:not(:disabled) {
   background: #e8d6b8;
   transform: translateY(-1px);
 }
@@ -453,7 +467,8 @@
   .mobile-menu,
   .mobile-menu .menu-link,
   .menu-link-arrow,
-  .mobile-menu .mobile-menu-auth a {
+  .mobile-menu .mobile-menu-auth a,
+  .mobile-menu .mobile-menu-auth button {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
