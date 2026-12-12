@@ -226,9 +226,9 @@ export default function CheckoutPage() {
                   className="border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                 >
                   <option value="">اختر المنطقة</option>
-                  {rates.map(({ governorate, fee }) => (
+                  {rates.map(({ governorate }) => (
                     <option key={governorate} value={governorate}>
-                      {governorate} — {fee} جنيه توصيل
+                      {governorate}
                     </option>
                   ))}
                 </select>
