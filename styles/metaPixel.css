@@ -1,0 +1,121 @@
+.meta-consent-panel {
+  position: fixed;
+  z-index: 100;
+  right: 24px;
+  bottom: 24px;
+  display: grid;
+  width: min(560px, calc(100vw - 32px));
+  gap: 14px;
+  padding: 20px;
+  color: #202b25;
+  background: #fffefa;
+  border: 1px solid #e3e1d8;
+  border-top: 3px solid #203d32;
+  border-radius: 9px;
+  box-shadow: 0 12px 36px rgb(22 34 27 / 18%);
+}
+
+.meta-consent-copy h2 {
+  margin: 0 0 7px;
+  color: #203d32;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.meta-consent-copy p {
+  margin: 0;
+  color: #626c63;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.meta-consent-copy p[role="alert"] {
+  margin-top: 8px;
+  color: #984b43;
+}
+
+.meta-consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.meta-consent-actions button,
+.meta-consent-toggle {
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.meta-consent-accept {
+  color: #fff;
+  background: #203d32;
+  border: 1px solid #203d32;
+}
+
+.meta-consent-accept:hover {
+  background: #315746;
+}
+
+.meta-consent-reject {
+  color: #39453d;
+  background: transparent;
+  border: 1px solid #d5d9d1;
+}
+
+.meta-consent-reject:hover,
+.meta-consent-close:hover {
+  background: #f2f1eb;
+}
+
+.meta-consent-actions .meta-consent-close {
+  width: 40px;
+  padding: 0;
+  color: #657067;
+  background: transparent;
+  border: 1px solid #e3e1d8;
+  font-size: 21px;
+  font-weight: 400;
+}
+
+.meta-consent-toggle {
+  position: fixed;
+  z-index: 40;
+  right: 20px;
+  bottom: 20px;
+  color: #384b3e;
+  background: #fffefa;
+  border: 1px solid #d5d9d1;
+  box-shadow: 0 4px 14px rgb(22 34 27 / 12%);
+}
+
+.meta-consent-toggle:hover {
+  background: #f2f1eb;
+}
+
+@media (max-width: 600px) {
+  .meta-consent-panel {
+    right: 12px;
+    bottom: 12px;
+    width: calc(100vw - 24px);
+    padding: 16px;
+  }
+
+  .meta-consent-actions button {
+    flex: 1 1 auto;
+  }
+
+  .meta-consent-actions .meta-consent-close {
+    flex: 0 0 40px;
+  }
+
+  .meta-consent-toggle {
+    right: 12px;
+    bottom: 12px;
+  }
+}

@@ -3,17 +3,54 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ShoppingCart, Loader2 } from "lucide-react";
 import { useMain } from "@/context/MainContext";
 import { toast } from "react-hot-toast";
 import { useUser } from "@/context/UserContext";
 import { CATALOG_IMAGE_FALLBACK, getImageUrl } from "@/lib/imageUrl";
+import {
+  getMarketingConsent,
+  subscribeToMarketingConsent,
+  trackMetaEvent,
+} from "@/lib/metaPixel.mjs";
+
+const EMPTY_SERVER_CONSENT = () => undefined;
+
+function getProductEventParameters(product, quantity) {
+  const id = String(product._id);
+  const price = Number(product.salePrice ?? product.price);
+  const content = { id, quantity };
+  const parameters = {
+    content_ids: [id],
+    content_type: "product",
+    currency: "EGP",
+    contents: [content],
+    num_items: quantity,
+  };
+
+  if (Number.isFinite(price) && price >= 0) {
+    content.item_price = price;
+    parameters.value = price * quantity;
+  }
+  if (product.title) parameters.content_name = product.title;
+  if (typeof product.category === "string") {
+    parameters.content_category = product.category;
+  }
+
+  return parameters;
+}
 
 export default function ProductDetailsClient({ product }) {
   const router = useRouter();
   const { addToCart } = useMain();
   const { user } = useUser();
+  const marketingConsent = useSyncExternalStore(
+    subscribeToMarketingConsent,
+    getMarketingConsent,
+    EMPTY_SERVER_CONSENT
+  );
+  const lastViewedProduct = useRef(null);
   const [isCartLoading, setIsCartLoading] = useState(false);
   const [selectedSize, setSelectedSize] = useState(
     product.size?.length === 1 ? product.size[0] : ""
@@ -21,6 +58,15 @@ export default function ProductDetailsClient({ product }) {
   const [selectedColor, setSelectedColor] = useState(
     product.colors?.length === 1 ? product.colors[0] : ""
   );
+
+  useEffect(() => {
+    const productId = String(product._id || "");
+    if (!productId || lastViewedProduct.current === productId) return;
+
+    if (trackMetaEvent("ViewContent", getProductEventParameters(product, 1))) {
+      lastViewedProduct.current = productId;
+    }
+  }, [marketingConsent, product]);
 
   const handleAddToCart = async () => {
     if (!user) {
@@ -41,6 +87,7 @@ export default function ProductDetailsClient({ product }) {
     try {
       const res = await addToCart(product._id, 1, selectedColor, selectedSize);
       if (res.successful) {
+        trackMetaEvent("AddToCart", getProductEventParameters(product, 1));
         toast.success("تمت الإضافة إلى السلة بنجاح");
       } else {
         toast.error(res.msg || "فشلت عملية الإضافة");
@@ -73,6 +120,7 @@ export default function ProductDetailsClient({ product }) {
     try {
       const res = await addToCart(product._id, 1, selectedColor, selectedSize);
       if (res.successful) {
+        trackMetaEvent("AddToCart", getProductEventParameters(product, 1));
         toast.success("تمت الإضافة، جاري التحويل لإتمام الطلب...");
         router.push("/checkout/confirm");
       } else {

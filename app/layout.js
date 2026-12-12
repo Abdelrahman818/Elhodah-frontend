@@ -1,6 +1,8 @@
+import MetaPixel from "@/components/analytics/MetaPixel";
+import HelpShortcut from "@/components/layout/HelpShortcut";
+import { Analytics } from "@vercel/analytics/next"
 import { MainProvider } from "@/context/MainContext";
 import { UserProvider } from "@/context/UserContext";
-import HelpShortcut from "@/components/layout/HelpShortcut";
 import { contactInfo } from "@/constants/contactInfo";
 import { socialLinks } from "@/constants/socialLinks";
 import {
@@ -17,6 +19,7 @@ import {
 import { Toaster } from "react-hot-toast";
 
 import "@/styles/globals.css";
+import "@/styles/metaPixel.css";
 
 const siteStructuredData = buildSiteStructuredData(
   siteOrigin,
@@ -62,26 +65,29 @@ export default function RootLayout({ children }) {
   return (
     <html lang="ar" dir="rtl">
       <body>
-        <Toaster
-          position="top-center"
-          reverseOrder={false}
-          toastOptions={{ icon: null }}
-        />
-        {siteStructuredData.map((structuredData) => (
-          <script
-            key={structuredData["@id"]}
-            type="application/ld+json"
-            dangerouslySetInnerHTML={{
-              __html: serializeJsonLd(structuredData),
-            }}
+        <Analytics>
+          <Toaster
+            position="top-center"
+            reverseOrder={false}
+            toastOptions={{ icon: null }}
           />
-        ))}
-        <UserProvider>
-          <MainProvider>
-            <HelpShortcut />
-            {children}
-          </MainProvider>
-        </UserProvider>
+          {siteStructuredData.map((structuredData) => (
+            <script
+              key={structuredData["@id"]}
+              type="application/ld+json"
+              dangerouslySetInnerHTML={{
+                __html: serializeJsonLd(structuredData),
+              }}
+            />
+          ))}
+          <UserProvider>
+            <MainProvider>
+              <HelpShortcut />
+              {children}
+            </MainProvider>
+          </UserProvider>
+          <MetaPixel />
+        </Analytics>
       </body>
     </html>
   );

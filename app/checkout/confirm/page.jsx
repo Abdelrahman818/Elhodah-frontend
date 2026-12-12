@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useRouter } from "next/navigation";
@@ -8,10 +8,43 @@ import { endPoints } from "@/config";
 import { useMain } from "@/context/MainContext";
 import { useUser } from "@/context/UserContext";
 import { clearAccessToken } from "@/lib/authToken";
+import {
+  getMarketingConsent,
+  subscribeToMarketingConsent,
+  trackMetaEvent,
+} from "@/lib/metaPixel.mjs";
+
+const EMPTY_SERVER_CONSENT = () => undefined;
+
+function getCartEventParameters(cart, currentProducts, value) {
+  const contents = cart.map((item) => {
+    const id = String(item.productId);
+    const product = currentProducts[item.productId];
+    const price = Number(product?.salePrice ?? product?.price);
+    const content = { id, quantity: Number(item.quantity) };
+
+    if (Number.isFinite(price) && price >= 0) content.item_price = price;
+    return content;
+  });
+
+  return {
+    content_ids: contents.map((content) => content.id),
+    content_type: "product",
+    contents,
+    currency: "EGP",
+    num_items: contents.reduce((total, content) => total + content.quantity, 0),
+    ...(Number.isFinite(value) ? { value } : {}),
+  };
+}
 
 export default function CheckoutPage() {
   const { cart, clearCart, cartError, cartLoading } = useMain();
   const { user, accessToken, loading: authLoading } = useUser();
+  const marketingConsent = useSyncExternalStore(
+    subscribeToMarketingConsent,
+    getMarketingConsent,
+    EMPTY_SERVER_CONSENT
+  );
   const router = useRouter();
   const [form, setForm] = useState({
     name: "",
@@ -27,6 +60,7 @@ export default function CheckoutPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const checkoutRequestId = useRef(null);
   const orderSubmitted = useRef(false);
+  const checkoutEventTracked = useRef(false);
 
   useEffect(() => {
     if (!authLoading && (!user || !accessToken)) {
@@ -102,6 +136,33 @@ export default function CheckoutPage() {
     return !product || product.stock === false;
   });
 
+  useEffect(() => {
+    if (
+      checkoutEventTracked.current ||
+      cartLoading ||
+      loadingQuote ||
+      quoteError ||
+      !cart.length ||
+      productsUnavailable
+    ) return;
+
+    if (trackMetaEvent(
+      "InitiateCheckout",
+      getCartEventParameters(cart, currentProducts, subtotal)
+    )) {
+      checkoutEventTracked.current = true;
+    }
+  }, [
+    cart,
+    cartLoading,
+    currentProducts,
+    loadingQuote,
+    marketingConsent,
+    productsUnavailable,
+    quoteError,
+    subtotal,
+  ]);
+
   const handleChange = (event) => {
     setForm((previous) => ({ ...previous, [event.target.name]: event.target.value }));
   };
@@ -168,6 +229,10 @@ export default function CheckoutPage() {
       }
 
       orderSubmitted.current = true;
+      trackMetaEvent(
+        "Purchase",
+        getCartEventParameters(cart, currentProducts, total)
+      );
       const clearResult = await clearCart();
       if (!clearResult.successful) {
         console.error("Cart cleanup after successful order failed:", clearResult.msg);
