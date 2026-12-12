@@ -65,7 +65,6 @@ export default function RootLayout({ children }) {
   return (
     <html lang="ar" dir="rtl">
       <body>
-        // <Analytics>
           <Toaster
             position="top-center"
             reverseOrder={false}
@@ -86,8 +85,6 @@ export default function RootLayout({ children }) {
               {children}
             </MainProvider>
           </UserProvider>
-          // <MetaPixel />
-        // </Analytics>
       </body>
     </html>
   );
