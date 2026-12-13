@@ -10,6 +10,10 @@ import { toast } from "react-hot-toast";
 import { useUser } from "@/context/UserContext";
 import { CATALOG_IMAGE_FALLBACK, getImageUrl } from "@/lib/imageUrl";
 import {
+  getProductColorLabel,
+  getProductColorValue,
+} from "@/lib/productColor.mjs";
+import {
   getMarketingConsent,
   subscribeToMarketingConsent,
   trackMetaEvent,
@@ -177,18 +181,31 @@ export default function ProductDetailsClient({ product }) {
           {/* Color Selection */}
           {product.colors && product.colors.length > 0 && (
             <div className="mb-6">
-              <h3 className="text-sm font-semibold text-gray-700 mb-3">اختر اللون:</h3>
-              <div className="flex flex-wrap gap-3">
+              <h3 className="text-sm font-semibold text-gray-700 mb-3">
+                اختر اللون:
+                {selectedColor && (
+                  <span className="font-normal text-gray-500">
+                    {" "}{getProductColorLabel(selectedColor)}
+                  </span>
+                )}
+              </h3>
+              <div className="flex flex-wrap items-center gap-3">
                 {product.colors.map((color) => (
                   <button
+                    type="button"
                     key={color}
                     onClick={() => setSelectedColor(color)}
-                    className={`px-4 py-2 rounded-lg border transition ${selectedColor === color
-                      ? "border-emerald-700 bg-emerald-50 text-emerald-700"
-                      : "border-gray-200 hover:border-gray-300 text-gray-600"
-                      }`}
+                    aria-label={`اختر اللون ${getProductColorLabel(color)}`}
+                    aria-pressed={selectedColor === color}
+                    title={color}
+                    style={{ backgroundColor: getProductColorValue(color) }}
+                    className={`h-9 w-9 rounded-full border shadow-sm transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${
+                      selectedColor === color
+                        ? "ring-2 ring-emerald-700 ring-offset-2"
+                        : "border-gray-300"
+                    }`}
                   >
-                    {color}
+                    <span className="sr-only">{color}</span>
                   </button>
                 ))}
               </div>
