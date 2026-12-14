@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ShoppingCart, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ShoppingCart, Loader2 } from "lucide-react";
 import { useMain } from "@/context/MainContext";
 import { toast } from "react-hot-toast";
 import { useUser } from "@/context/UserContext";
@@ -46,23 +46,6 @@ function getProductEventParameters(product, quantity) {
 }
 
 export default function ProductDetailsClient({ product }) {
-  const router = useRouter();
-  const { addToCart } = useMain();
-  const { user } = useUser();
-  const marketingConsent = useSyncExternalStore(
-    subscribeToMarketingConsent,
-    getMarketingConsent,
-    EMPTY_SERVER_CONSENT
-  );
-  const lastViewedProduct = useRef(null);
-  const [isCartLoading, setIsCartLoading] = useState(false);
-  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
-  const [selectedSize, setSelectedSize] = useState(
-    product.size?.length === 1 ? product.size[0] : ""
-  );
-  const [selectedColor, setSelectedColor] = useState(
-    product.colors?.length === 1 ? product.colors[0] : ""
-  );
   const productImages = Array.isArray(product.images)
     ? product.images
         .map((image) => getImageUrl(image, 1200))
@@ -73,10 +56,36 @@ export default function ProductDetailsClient({ product }) {
         .map((image) => getImageUrl(image, 240))
         .filter(Boolean)
     : [];
+  const imageCount = thumbnailImages.length;
+  const router = useRouter();
+  const { addToCart } = useMain();
+  const { user } = useUser();
+  const marketingConsent = useSyncExternalStore(
+    subscribeToMarketingConsent,
+    getMarketingConsent,
+    EMPTY_SERVER_CONSENT
+  );
+  const lastViewedProduct = useRef(null);
+  const [isCartLoading, setIsCartLoading] = useState(false);
+  const [selectedVirtualIndex, setSelectedVirtualIndex] = useState(imageCount);
+  const [isCarouselTransitionEnabled, setIsCarouselTransitionEnabled] = useState(true);
+  const [selectedSize, setSelectedSize] = useState(
+    product.size?.length === 1 ? product.size[0] : ""
+  );
+  const [selectedColor, setSelectedColor] = useState(
+    product.colors?.length === 1 ? product.colors[0] : ""
+  );
+  const selectedImageIndex = imageCount
+    ? selectedVirtualIndex % imageCount
+    : 0;
+  const loopedThumbnailImages = imageCount > 1
+    ? Array.from({ length: imageCount * 3 }, (_, index) => thumbnailImages[index % imageCount])
+    : thumbnailImages;
 
   useEffect(() => {
-    setSelectedImageIndex(0);
-  }, [product._id]);
+    setSelectedVirtualIndex(imageCount);
+    setIsCarouselTransitionEnabled(true);
+  }, [product._id, imageCount]);
 
   useEffect(() => {
     const productId = String(product._id || "");
@@ -86,6 +95,19 @@ export default function ProductDetailsClient({ product }) {
       lastViewedProduct.current = productId;
     }
   }, [marketingConsent, product]);
+
+  const handleCarouselTransitionEnd = (event) => {
+    if (event.propertyName !== "transform" || imageCount < 2) return;
+    if (selectedVirtualIndex >= imageCount && selectedVirtualIndex < imageCount * 2) {
+      return;
+    }
+
+    setIsCarouselTransitionEnabled(false);
+    setSelectedVirtualIndex(imageCount + (selectedVirtualIndex % imageCount));
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => setIsCarouselTransitionEnabled(true));
+    });
+  };
 
   const handleAddToCart = async () => {
     if (!user) {
@@ -180,34 +202,62 @@ export default function ProductDetailsClient({ product }) {
             />
           </div>
           {thumbnailImages.length > 1 && (
-            <div
-              className="flex gap-3 overflow-x-auto pb-2"
-              dir="rtl"
-              aria-label="صور المنتج"
-            >
-              {thumbnailImages.map((image, index) => (
-                <button
-                  type="button"
-                  key={`${image}-${index}`}
-                  onClick={() => setSelectedImageIndex(index)}
-                  aria-label={`عرض الصورة ${index + 1} من ${thumbnailImages.length}`}
-                  aria-pressed={selectedImageIndex === index}
-                  className={`relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border-2 bg-white transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${
-                    selectedImageIndex === index
-                      ? "border-emerald-700"
-                      : "border-gray-200 hover:border-emerald-400"
+            <div className="flex items-center gap-2" role="group" aria-label="صور المنتج">
+              <button
+                type="button"
+                onClick={() => setSelectedVirtualIndex((index) => index - 1)}
+                aria-label="الصورة السابقة"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 transition hover:border-emerald-700 hover:text-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              >
+                <ChevronLeft size={18} aria-hidden="true" />
+              </button>
+              <div className="relative h-20 min-w-0 flex-1 overflow-hidden">
+                <div
+                  onTransitionEnd={handleCarouselTransitionEnd}
+                  className={`absolute inset-y-0 left-1/2 flex items-center gap-3 will-change-transform ${
+                    isCarouselTransitionEnabled
+                      ? "transition-transform duration-300 ease-out"
+                      : "transition-none"
                   }`}
+                  style={{
+                    transform: `translateX(-${selectedVirtualIndex * 92 + 40}px)`,
+                  }}
                 >
-                  <Image
-                    src={image}
-                    alt=""
-                    fill
-                    sizes="80px"
-                    unoptimized
-                    className="object-contain"
-                  />
-                </button>
-              ))}
+                  {loopedThumbnailImages.map((image, virtualIndex) => (
+                    <button
+                      type="button"
+                      key={virtualIndex}
+                      onClick={() => setSelectedVirtualIndex(virtualIndex)}
+                      aria-label={`عرض الصورة ${(virtualIndex % imageCount) + 1} من ${imageCount}`}
+                      aria-pressed={selectedVirtualIndex === virtualIndex}
+                      aria-hidden={Math.abs(virtualIndex - selectedVirtualIndex) > 3}
+                      tabIndex={Math.abs(virtualIndex - selectedVirtualIndex) > 3 ? -1 : 0}
+                      className={`relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border-2 bg-white transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${
+                        selectedVirtualIndex === virtualIndex
+                          ? "border-emerald-700"
+                          : "border-gray-200 hover:border-emerald-400"
+                      }`}
+                    >
+                      <Image
+                        src={image}
+                        alt=""
+                        fill
+                        sizes="80px"
+                        unoptimized
+                        className="object-contain"
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedVirtualIndex((index) => index + 1)}
+                aria-label="الصورة التالية"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 transition hover:border-emerald-700 hover:text-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              >
+                <ChevronRight size={18} aria-hidden="true" />
+              </button>
             </div>
           )}
         </div>
