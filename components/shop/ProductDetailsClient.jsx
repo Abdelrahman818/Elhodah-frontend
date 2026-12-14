@@ -56,12 +56,27 @@ export default function ProductDetailsClient({ product }) {
   );
   const lastViewedProduct = useRef(null);
   const [isCartLoading, setIsCartLoading] = useState(false);
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [selectedSize, setSelectedSize] = useState(
     product.size?.length === 1 ? product.size[0] : ""
   );
   const [selectedColor, setSelectedColor] = useState(
     product.colors?.length === 1 ? product.colors[0] : ""
   );
+  const productImages = Array.isArray(product.images)
+    ? product.images
+        .map((image) => getImageUrl(image, 1200))
+        .filter(Boolean)
+    : [];
+  const thumbnailImages = Array.isArray(product.images)
+    ? product.images
+        .map((image) => getImageUrl(image, 240))
+        .filter(Boolean)
+    : [];
+
+  useEffect(() => {
+    setSelectedImageIndex(0);
+  }, [product._id]);
 
   useEffect(() => {
     const productId = String(product._id || "");
@@ -152,16 +167,49 @@ export default function ProductDetailsClient({ product }) {
 
       <div className="max-w-6xl mx-auto px-4 grid grid-cols-1 md:grid-cols-2 gap-12">
 
-        {/* Image */}
-        <div className="relative min-h-[400px] overflow-hidden rounded-xl bg-white shadow-md">
-          <Image
-            src={getImageUrl(product.images, 1200) || CATALOG_IMAGE_FALLBACK}
-            alt={product.images?.length ? product.title : ""}
-            fill
-            sizes="(max-width: 768px) 100vw, 50vw"
-            unoptimized
-            className="object-contain"
-          />
+        {/* Product image gallery */}
+        <div className="space-y-3">
+          <div className="relative aspect-square overflow-hidden rounded-xl bg-white shadow-md">
+            <Image
+              src={productImages[selectedImageIndex] || productImages[0] || CATALOG_IMAGE_FALLBACK}
+              alt={productImages.length ? product.title : ""}
+              fill
+              sizes="(max-width: 768px) 100vw, 50vw"
+              unoptimized
+              className="object-contain"
+            />
+          </div>
+          {thumbnailImages.length > 1 && (
+            <div
+              className="flex gap-3 overflow-x-auto pb-2"
+              dir="rtl"
+              aria-label="صور المنتج"
+            >
+              {thumbnailImages.map((image, index) => (
+                <button
+                  type="button"
+                  key={`${image}-${index}`}
+                  onClick={() => setSelectedImageIndex(index)}
+                  aria-label={`عرض الصورة ${index + 1} من ${thumbnailImages.length}`}
+                  aria-pressed={selectedImageIndex === index}
+                  className={`relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border-2 bg-white transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${
+                    selectedImageIndex === index
+                      ? "border-emerald-700"
+                      : "border-gray-200 hover:border-emerald-400"
+                  }`}
+                >
+                  <Image
+                    src={image}
+                    alt=""
+                    fill
+                    sizes="80px"
+                    unoptimized
+                    className="object-contain"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Details */}
@@ -197,7 +245,7 @@ export default function ProductDetailsClient({ product }) {
                     onClick={() => setSelectedColor(color)}
                     aria-label={`اختر اللون ${getProductColorLabel(color)}`}
                     aria-pressed={selectedColor === color}
-                    title={color}
+                    title={getProductColorLabel(color)}
                     style={{ backgroundColor: getProductColorValue(color) }}
                     className={`h-9 w-9 rounded-full border shadow-sm transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${
                       selectedColor === color
@@ -205,7 +253,7 @@ export default function ProductDetailsClient({ product }) {
                         : "border-gray-300"
                     }`}
                   >
-                    <span className="sr-only">{color}</span>
+                    <span className="sr-only">{getProductColorLabel(color)}</span>
                   </button>
                 ))}
               </div>

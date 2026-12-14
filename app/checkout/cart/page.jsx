@@ -4,6 +4,7 @@ import { Trash2, Plus, Minus, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useMain } from "@/context/MainContext";
 import { CATALOG_IMAGE_FALLBACK, getImageUrl } from "@/lib/imageUrl";
+import { getProductColorLabel } from "@/lib/productColor.mjs";
 import { useUser } from "@/context/UserContext";
 
 export default function CartPage() {
@@ -93,7 +94,7 @@ export default function CartPage() {
                         </h3>
                         <div className="text-sm text-gray-500 mt-1 flex flex-wrap gap-2">
                           {item.color && (
-                            <span className="bg-gray-100 px-2 py-0.5 rounded">اللون: {item.color}</span>
+                            <span className="bg-gray-100 px-2 py-0.5 rounded">اللون: {getProductColorLabel(item.color)}</span>
                           )}
                           {item.size && (
                             <span className="bg-gray-100 px-2 py-0.5 rounded">المقاس: {item.size}</span>

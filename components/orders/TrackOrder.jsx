@@ -7,9 +7,12 @@ import { Loader2, Search } from "lucide-react";
 import { endPoints } from "@/config";
 import { useUser } from "@/context/UserContext";
 import { clearAccessToken } from "@/lib/authToken";
+import { getProductColorLabel } from "@/lib/productColor.mjs";
 
 const statusLabels = {
   pending: "قيد المراجعة",
+  processing: "قيد التجهيز",
+  shipped: "تم الشحن",
   "in delivery": "قيد التوصيل",
   completed: "تم التسليم",
   cancelled: "ملغي",
@@ -134,7 +137,7 @@ export default function TrackOrder({ initialOrderId }) {
                     <li key={`${order.orderId}-${index}`} className="flex justify-between gap-4 text-sm">
                       <span className="text-gray-700">
                         {item.product?.title || "منتج"} × {item.quantity}
-                        {item.color ? ` — ${item.color}` : ""}
+                        {item.color ? ` — ${getProductColorLabel(item.color)}` : ""}
                         {item.size ? ` — ${item.size}` : ""}
                       </span>
                     </li>

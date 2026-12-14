@@ -18,6 +18,7 @@ import {
   ShoppingBag,
   Store,
   UserPlus,
+  UserRound,
   UsersRound,
   X,
 } from "lucide-react";
@@ -110,6 +111,17 @@ export default function Header({ bg = "" }) {
             {open && (
               <nav id="header-more-menu" className="mobile-menu" aria-label="المزيد">
                 <div className="mobile-menu-links">
+                  {user && (
+                    <Link
+                      href="/account/profile"
+                      className="menu-link"
+                      onClick={() => setOpen(false)}
+                    >
+                      <UserRound size={18} aria-hidden="true" />
+                      <span>ملفي الشخصي</span>
+                      <ArrowLeft size={15} className="menu-link-arrow" aria-hidden="true" />
+                    </Link>
+                  )}
                   {menuLinks.map(({ href, label, Icon }) => (
                     <Link key={href} href={href} className="menu-link" onClick={() => setOpen(false)}>
                       <Icon size={18} aria-hidden="true" />

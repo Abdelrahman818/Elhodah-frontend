@@ -20,6 +20,11 @@ export default function ProductCard({ product, imageWidth = 480 }) {
           unoptimized
           className="object-cover transition-transform duration-300 group-hover:scale-105"
         />
+        {product.stock === false && (
+          <span className="absolute right-3 top-3 rounded-full bg-gray-900/90 px-3 py-1 text-xs font-semibold text-white">
+            نفد المخزون
+          </span>
+        )}
       </div>
       <div className="p-4">
         <h3 className="mb-1 font-semibold text-gray-800">{product.title}</h3>
