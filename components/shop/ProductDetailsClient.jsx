@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronLeft, ChevronRight, ShoppingCart, Loader2 } from "lucide-react";
+import { ShoppingCart, Loader2 } from "lucide-react";
 import { useMain } from "@/context/MainContext";
 import { toast } from "react-hot-toast";
 import { useUser } from "@/context/UserContext";
@@ -66,6 +66,8 @@ export default function ProductDetailsClient({ product }) {
     EMPTY_SERVER_CONSENT
   );
   const lastViewedProduct = useRef(null);
+  const carouselPointerStart = useRef(null);
+  const didSwipeCarousel = useRef(false);
   const [isCartLoading, setIsCartLoading] = useState(false);
   const [selectedVirtualIndex, setSelectedVirtualIndex] = useState(imageCount);
   const [isCarouselTransitionEnabled, setIsCarouselTransitionEnabled] = useState(true);
@@ -76,7 +78,7 @@ export default function ProductDetailsClient({ product }) {
     product.colors?.length === 1 ? product.colors[0] : ""
   );
   const selectedImageIndex = imageCount
-    ? selectedVirtualIndex % imageCount
+    ? ((selectedVirtualIndex % imageCount) + imageCount) % imageCount
     : 0;
   const loopedThumbnailImages = imageCount > 1
     ? Array.from({ length: imageCount * 3 }, (_, index) => thumbnailImages[index % imageCount])
@@ -103,10 +105,37 @@ export default function ProductDetailsClient({ product }) {
     }
 
     setIsCarouselTransitionEnabled(false);
-    setSelectedVirtualIndex(imageCount + (selectedVirtualIndex % imageCount));
+    const centeredIndex = ((selectedVirtualIndex % imageCount) + imageCount) % imageCount;
+    setSelectedVirtualIndex(imageCount + centeredIndex);
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => setIsCarouselTransitionEnabled(true));
     });
+  };
+
+  const handleCarouselPointerDown = (event) => {
+    carouselPointerStart.current = event.clientX;
+  };
+
+  const handleCarouselPointerUp = (event) => {
+    if (carouselPointerStart.current === null) return;
+
+    const distance = event.clientX - carouselPointerStart.current;
+    carouselPointerStart.current = null;
+    if (Math.abs(distance) < 30) return;
+
+    didSwipeCarousel.current = true;
+    const steps = Math.max(1, Math.round(Math.abs(distance) / 92)) % imageCount;
+    setSelectedVirtualIndex((index) => index + (distance < 0 ? steps : -steps));
+    window.setTimeout(() => {
+      didSwipeCarousel.current = false;
+    }, 0);
+  };
+
+  const handleCarouselClickCapture = (event) => {
+    if (!didSwipeCarousel.current) return;
+    didSwipeCarousel.current = false;
+    event.preventDefault();
+    event.stopPropagation();
   };
 
   const handleAddToCart = async () => {
@@ -202,16 +231,14 @@ export default function ProductDetailsClient({ product }) {
             />
           </div>
           {thumbnailImages.length > 1 && (
-            <div className="flex items-center gap-2" role="group" aria-label="صور المنتج">
-              <button
-                type="button"
-                onClick={() => setSelectedVirtualIndex((index) => index - 1)}
-                aria-label="الصورة السابقة"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 transition hover:border-emerald-700 hover:text-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+            <div className="relative h-20 w-full overflow-hidden" role="group" aria-label="صور المنتج" dir="ltr">
+              <div
+                className="absolute inset-0 overflow-hidden touch-pan-y cursor-grab active:cursor-grabbing select-none"
+                onPointerDown={handleCarouselPointerDown}
+                onPointerUp={handleCarouselPointerUp}
+                onPointerCancel={() => { carouselPointerStart.current = null; }}
+                onClickCapture={handleCarouselClickCapture}
               >
-                <ChevronLeft size={18} aria-hidden="true" />
-              </button>
-              <div className="relative h-20 min-w-0 flex-1 overflow-hidden">
                 <div
                   onTransitionEnd={handleCarouselTransitionEnd}
                   className={`absolute inset-y-0 left-1/2 flex items-center gap-3 will-change-transform ${
@@ -250,14 +277,6 @@ export default function ProductDetailsClient({ product }) {
                   ))}
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedVirtualIndex((index) => index + 1)}
-                aria-label="الصورة التالية"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 transition hover:border-emerald-700 hover:text-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-              >
-                <ChevronRight size={18} aria-hidden="true" />
-              </button>
             </div>
           )}
         </div>
