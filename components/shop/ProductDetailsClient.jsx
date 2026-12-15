@@ -9,6 +9,7 @@ import { useMain } from "@/context/MainContext";
 import { toast } from "react-hot-toast";
 import { useUser } from "@/context/UserContext";
 import { CATALOG_IMAGE_FALLBACK, getImageUrl } from "@/lib/imageUrl";
+import { getProductPrice } from "@/lib/productPricing.mjs";
 import {
   getProductColorLabel,
   getProductColorValue,
@@ -21,9 +22,47 @@ import {
 
 const EMPTY_SERVER_CONSENT = () => undefined;
 
-function getProductEventParameters(product, quantity) {
+function RollingPrice({ price }) {
+  const formattedPrice = Number.isFinite(price)
+    ? new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(price)
+    : "—";
+
+  return (
+    <div
+      className="mb-6 text-2xl font-bold text-emerald-700"
+      aria-live="polite"
+      aria-label={`${formattedPrice} جنيه`}
+    >
+      <span dir="ltr" className="inline-flex tabular-nums">
+        {formattedPrice.split("").map((character, index) => (
+          /\d/.test(character) ? (
+            <span
+              key={index}
+              aria-hidden="true"
+              className="inline-block h-[1em] overflow-hidden align-bottom"
+            >
+              <span
+                className="flex flex-col transition-transform duration-500 ease-out motion-reduce:transition-none"
+                style={{ transform: `translateY(-${Number(character)}em)` }}
+              >
+                {"0123456789".split("").map((digit) => (
+                  <span key={digit} className="h-[1em] leading-[1em]">{digit}</span>
+                ))}
+              </span>
+            </span>
+          ) : (
+            <span key={index} aria-hidden="true">{character}</span>
+          )
+        ))}
+      </span>
+      <span className="ms-2">جنيه</span>
+    </div>
+  );
+}
+
+function getProductEventParameters(product, quantity, size) {
   const id = String(product._id);
-  const price = Number(product.salePrice ?? product.price);
+  const price = getProductPrice(product, size);
   const content = { id, quantity };
   const parameters = {
     content_ids: [id],
@@ -72,7 +111,7 @@ export default function ProductDetailsClient({ product }) {
   const [selectedVirtualIndex, setSelectedVirtualIndex] = useState(imageCount);
   const [isCarouselTransitionEnabled, setIsCarouselTransitionEnabled] = useState(true);
   const [selectedSize, setSelectedSize] = useState(
-    product.size?.length === 1 ? product.size[0] : ""
+    product.defaultSize || (product.size?.length === 1 ? product.size[0] : "")
   );
   const [selectedColor, setSelectedColor] = useState(
     product.colors?.length === 1 ? product.colors[0] : ""
@@ -93,7 +132,11 @@ export default function ProductDetailsClient({ product }) {
     const productId = String(product._id || "");
     if (!productId || lastViewedProduct.current === productId) return;
 
-    if (trackMetaEvent("ViewContent", getProductEventParameters(product, 1))) {
+    if (trackMetaEvent("ViewContent", getProductEventParameters(
+      product,
+      1,
+      product.defaultSize || product.size?.[0]
+    ))) {
       lastViewedProduct.current = productId;
     }
   }, [marketingConsent, product]);
@@ -157,7 +200,7 @@ export default function ProductDetailsClient({ product }) {
     try {
       const res = await addToCart(product._id, 1, selectedColor, selectedSize);
       if (res.successful) {
-        trackMetaEvent("AddToCart", getProductEventParameters(product, 1));
+        trackMetaEvent("AddToCart", getProductEventParameters(product, 1, selectedSize));
         toast.success("تمت الإضافة إلى السلة بنجاح");
       } else {
         toast.error(res.msg || "فشلت عملية الإضافة");
@@ -190,7 +233,7 @@ export default function ProductDetailsClient({ product }) {
     try {
       const res = await addToCart(product._id, 1, selectedColor, selectedSize);
       if (res.successful) {
-        trackMetaEvent("AddToCart", getProductEventParameters(product, 1));
+        trackMetaEvent("AddToCart", getProductEventParameters(product, 1, selectedSize));
         toast.success("تمت الإضافة، جاري التحويل لإتمام الطلب...");
         router.push("/checkout/confirm");
       } else {
@@ -336,6 +379,7 @@ export default function ProductDetailsClient({ product }) {
               <div className="flex flex-wrap gap-3">
                 {product.size.map((size) => (
                   <button
+                    type="button"
                     key={size}
                     onClick={() => setSelectedSize(size)}
                     className={`min-w-[50px] h-10 flex items-center justify-center rounded-lg border transition ${selectedSize === size
@@ -350,9 +394,9 @@ export default function ProductDetailsClient({ product }) {
             </div>
           )}
 
-          <div className="text-2xl font-bold text-emerald-700 mb-6">
-            {product.salePrice ?? product.price} جنيه
-          </div>
+          <RollingPrice
+            price={getProductPrice(product, selectedSize || product.defaultSize)}
+          />
 
           {/* Actions */}
           <div className="flex gap-4 mb-8">

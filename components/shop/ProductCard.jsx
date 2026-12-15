@@ -1,10 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { CATALOG_IMAGE_FALLBACK, getImageUrl } from "@/lib/imageUrl";
+import { getProductPrice } from "@/lib/productPricing.mjs";
 
 export default function ProductCard({ product, imageWidth = 480 }) {
   const image = getImageUrl(product.images, imageWidth) || CATALOG_IMAGE_FALLBACK;
-  const price = product.salePrice ?? product.price;
+  const price = getProductPrice(product, product.defaultSize);
 
   return (
     <Link

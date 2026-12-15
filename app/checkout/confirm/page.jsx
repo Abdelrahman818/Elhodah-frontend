@@ -8,6 +8,7 @@ import { endPoints } from "@/config";
 import { useMain } from "@/context/MainContext";
 import { useUser } from "@/context/UserContext";
 import { clearAccessToken } from "@/lib/authToken";
+import { getProductPrice } from "@/lib/productPricing.mjs";
 import {
   getMarketingConsent,
   subscribeToMarketingConsent,
@@ -20,7 +21,7 @@ function getCartEventParameters(cart, currentProducts, value) {
   const contents = cart.map((item) => {
     const id = String(item.productId);
     const product = currentProducts[item.productId];
-    const price = Number(product?.salePrice ?? product?.price);
+    const price = getProductPrice(product, item.size);
     const content = { id, quantity: Number(item.quantity) };
 
     if (Number.isFinite(price) && price >= 0) content.item_price = price;
@@ -124,7 +125,7 @@ export default function CheckoutPage() {
 
   const subtotal = useMemo(() => cart.reduce((sum, item) => {
     const product = currentProducts[item.productId];
-    const price = product?.salePrice ?? product?.price;
+    const price = getProductPrice(product, item.size);
     return sum + (Number.isFinite(price) ? price * item.quantity : 0);
   }, 0), [cart, currentProducts]);
 
@@ -323,7 +324,7 @@ export default function CheckoutPage() {
             <div className="space-y-3 mb-5">
               {cart.map((item) => {
                 const product = currentProducts[item.productId];
-                const unitPrice = product?.salePrice ?? product?.price;
+                const unitPrice = product ? getProductPrice(product, item.size) : Number.NaN;
                 return (
                   <div key={item.cartId} className="flex justify-between gap-4 text-sm">
                     <span>{product?.title || item.title} × {item.quantity}</span>

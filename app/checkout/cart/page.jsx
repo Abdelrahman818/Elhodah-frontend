@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMain } from "@/context/MainContext";
 import { CATALOG_IMAGE_FALLBACK, getImageUrl } from "@/lib/imageUrl";
 import { getProductColorLabel } from "@/lib/productColor.mjs";
+import { getProductPrice } from "@/lib/productPricing.mjs";
 import { useUser } from "@/context/UserContext";
 
 export default function CartPage() {
@@ -12,7 +13,7 @@ export default function CartPage() {
   const { user, loading: userLoading } = useUser();
 
   const subtotal = cart.reduce(
-    (sum, item) => sum + (item.salePrice ?? item.price) * item.quantity,
+    (sum, item) => sum + getProductPrice(item, item.size) * item.quantity,
     0
   );
 
@@ -101,7 +102,7 @@ export default function CartPage() {
                           )}
                         </div>
                         <p className="text-emerald-700 font-bold mt-2">
-                          {item.salePrice ?? item.price} جنيه
+                          {getProductPrice(item, item.size)} جنيه
                           {item.stock === false && (
                             <span className="block text-sm text-red-600">غير متاح حالياً</span>
                           )}

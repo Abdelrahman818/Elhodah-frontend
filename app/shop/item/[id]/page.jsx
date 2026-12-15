@@ -10,6 +10,7 @@ import {
 } from "@/lib/seo/metadata.mjs";
 import { isIndexableDeployment, siteOrigin } from "@/lib/seo/siteConfig.mjs";
 import { getImageUrl } from "@/lib/imageUrl";
+import { getProductPrice } from "@/lib/productPricing.mjs";
 import {
   ApiUnavailableError,
   getPublicProduct,
@@ -22,7 +23,7 @@ async function getProductData(id) {
   if (!product) return null;
 
   const title = cleanMetadataText(product.title, 200);
-  const price = Number(product.salePrice ?? product.price);
+  const price = getProductPrice(product, product.defaultSize);
   if (!product._id || !title || !Number.isFinite(price) || price < 0) {
     throw new Error(`Public product ${id} is missing required SEO/catalog fields.`);
   }
