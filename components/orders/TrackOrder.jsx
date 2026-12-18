@@ -8,6 +8,7 @@ import { endPoints } from "@/config";
 import { useUser } from "@/context/UserContext";
 import { clearAccessToken } from "@/lib/authToken";
 import { getProductColorLabel } from "@/lib/productColor.mjs";
+import { Skeleton } from "@/components/shared/LoadingSkeleton";
 
 const statusLabels = {
   pending: "قيد المراجعة",
@@ -110,6 +111,18 @@ export default function TrackOrder({ initialOrderId }) {
             <p role="alert" className="mt-5 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
               {error}
             </p>
+          )}
+
+          {loading && (
+            <section className="mt-7 grid gap-4 border-t border-gray-200 pt-6" aria-busy="true" aria-label="جارٍ تحميل حالة الطلب">
+              <div className="flex justify-between gap-4">
+                <Skeleton className="app-skeleton--title" />
+                <Skeleton className="app-skeleton--button" />
+              </div>
+              <Skeleton className="app-skeleton--line" />
+              <Skeleton className="app-skeleton--line" />
+              <Skeleton className="app-skeleton--line app-skeleton--short" />
+            </section>
           )}
 
           {order && (

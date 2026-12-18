@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { endPoints } from "@/config";
-import { Loader2, Search, SlidersHorizontal } from "lucide-react";
+import { Search, SlidersHorizontal } from "lucide-react";
 import ProductCard from "@/components/shop/ProductCard";
+import { Skeleton } from "@/components/shared/LoadingSkeleton";
 
 export default function ShopCategoryClient({
   initialCategory,
@@ -172,9 +173,14 @@ export default function ShopCategoryClient({
           </p>
         )}
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-20 text-gray-500 gap-4">
-            <Loader2 className="animate-spin text-emerald-700" size={40} />
-            <span>جاري تحميل المنتجات...</span>
+          <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4" aria-busy="true">
+            {Array.from({ length: 8 }, (_, index) => (
+              <div className="app-product-skeleton" key={index}>
+                <Skeleton className="app-skeleton--image" />
+                <Skeleton className="app-skeleton--line" />
+                <Skeleton className="app-skeleton--line app-skeleton--short" />
+              </div>
+            ))}
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4">

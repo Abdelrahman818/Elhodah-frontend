@@ -6,6 +6,7 @@ import { Loader2, Save } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { endPoints } from "@/config";
 import { useUser } from "@/context/UserContext";
+import { FormLoadingSkeleton } from "@/components/shared/LoadingSkeleton";
 
 const emptyProfile = {
   name: "",
@@ -76,11 +77,7 @@ export default function AccountProfilePage() {
   };
 
   if (loading || !user) {
-    return (
-      <main className="flex min-h-[50vh] items-center justify-center">
-        <Loader2 className="animate-spin text-emerald-700" size={36} />
-      </main>
-    );
+    return <FormLoadingSkeleton />;
   }
 
   return (

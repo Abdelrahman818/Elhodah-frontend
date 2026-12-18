@@ -1,12 +1,13 @@
 "use client";
 
-import { Trash2, Plus, Minus, Loader2 } from "lucide-react";
+import { Trash2, Plus, Minus } from "lucide-react";
 import Link from "next/link";
 import { useMain } from "@/context/MainContext";
 import { CATALOG_IMAGE_FALLBACK, getImageUrl } from "@/lib/imageUrl";
 import { getProductColorLabel } from "@/lib/productColor.mjs";
 import { getProductPrice } from "@/lib/productPricing.mjs";
 import { useUser } from "@/context/UserContext";
+import { FormLoadingSkeleton } from "@/components/shared/LoadingSkeleton";
 
 export default function CartPage() {
   const { cart, updateCartQty, removeFromCart, getUserCart, cartLoading, cartError } = useMain();
@@ -18,11 +19,7 @@ export default function CartPage() {
   );
 
   if ((cartLoading || userLoading) && cart.length === 0) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="animate-spin text-emerald-700" size={40} />
-      </div>
-    );
+    return <FormLoadingSkeleton summary />;
   }
 
   return (

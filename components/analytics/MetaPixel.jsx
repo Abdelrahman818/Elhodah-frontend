@@ -149,7 +149,8 @@ export default function MetaPixel() {
       {showConsentPanel ? (
         <aside
           className="meta-consent-panel"
-          role="region"
+          role="dialog"
+          aria-modal="false"
           aria-labelledby="meta-consent-title"
         >
           <div className="meta-consent-copy">
@@ -172,18 +173,8 @@ export default function MetaPixel() {
               قبول الكل
             </button>
             <button type="button" className="meta-consent-reject" onClick={rejectMarketing}>
-              {consent === "granted" ? "سحب الموافقة" : "الضرورية فقط"}
+              رفض
             </button>
-            {consent !== null && (
-              <button
-                type="button"
-                className="meta-consent-close"
-                aria-label="إغلاق إعدادات الخصوصية"
-                onClick={() => setPreferencesOpen(false)}
-              >
-                ×
-              </button>
-            )}
           </div>
         </aside>
       ) : (

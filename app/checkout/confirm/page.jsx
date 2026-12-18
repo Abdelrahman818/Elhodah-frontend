@@ -14,6 +14,7 @@ import {
   subscribeToMarketingConsent,
   trackMetaEvent,
 } from "@/lib/metaPixel.mjs";
+import { FormLoadingSkeleton } from "@/components/shared/LoadingSkeleton";
 
 const EMPTY_SERVER_CONSENT = () => undefined;
 
@@ -249,6 +250,10 @@ export default function CheckoutPage() {
       setIsSubmitting(false);
     }
   };
+
+  if (authLoading || cartLoading || loadingQuote) {
+    return <FormLoadingSkeleton summary />;
+  }
 
   return (
     <main className="min-h-screen bg-gray-50 py-16">
