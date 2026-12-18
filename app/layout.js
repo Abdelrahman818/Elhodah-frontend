@@ -1,4 +1,4 @@
-// import MetaPixel from "@/components/analytics/MetaPixel";
+import MetaPixel from "@/components/analytics/MetaPixel";
 import HelpShortcut from "@/components/layout/HelpShortcut";
 // import { Analytics } from "@vercel/analytics/next"
 import { MainProvider } from "@/context/MainContext";
@@ -82,6 +82,7 @@ export default function RootLayout({ children }) {
           <UserProvider>
             <MainProvider>
               <HelpShortcut />
+              <MetaPixel />
               {children}
             </MainProvider>
           </UserProvider>
