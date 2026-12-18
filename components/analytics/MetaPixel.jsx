@@ -23,7 +23,6 @@ export default function MetaPixel() {
     getMarketingConsent,
     EMPTY_SERVER_CONSENT
   );
-  const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [pixelInitialized, setPixelInitialized] = useState(false);
   const [scriptGeneration, setScriptGeneration] = useState(0);
   const [storageError, setStorageError] = useState("");
@@ -50,7 +49,6 @@ export default function MetaPixel() {
 
   const acceptMarketing = () => {
     if (consent === "granted" && !pixelInitialized) {
-      setPreferencesOpen(false);
       setStorageError("");
       return;
     }
@@ -61,8 +59,6 @@ export default function MetaPixel() {
     }
 
     setStorageError("");
-    setPreferencesOpen(false);
-
     if (
       typeof window.fbq === "function" &&
       window.__elhodaMetaPixelInitialized
@@ -87,7 +83,6 @@ export default function MetaPixel() {
 
     revokeMetaPixel();
     setStorageError("");
-    setPreferencesOpen(false);
     setPixelInitialized(false);
   };
 
@@ -107,7 +102,7 @@ export default function MetaPixel() {
 
   if (!metaPixelId) return null;
 
-  const showConsentPanel = consent === null || preferencesOpen;
+  const showConsentPanel = consent === null;
   const pixelScript = `
     if (window.localStorage.getItem('${marketingConsentKey}') === 'granted') {
       !function(f,b,e,v,n,t,s) {
@@ -177,15 +172,7 @@ export default function MetaPixel() {
             </button>
           </div>
         </aside>
-      ) : (
-        <button
-          type="button"
-          className="meta-consent-toggle"
-          onClick={() => setPreferencesOpen(true)}
-        >
-          إعدادات الخصوصية
-        </button>
-      )}
+      ) : null}
     </>
   );
 }

@@ -62,8 +62,7 @@
   gap: 8px;
 }
 
-.meta-consent-actions button,
-.meta-consent-toggle {
+.meta-consent-actions button {
   min-height: 44px;
   padding: 0 16px;
   border-radius: 8px;
@@ -94,21 +93,6 @@
   background: #f2f1eb;
 }
 
-.meta-consent-toggle {
-  position: fixed;
-  z-index: 40;
-  right: 20px;
-  bottom: 20px;
-  color: #384b3e;
-  background: #fffefa;
-  border: 1px solid #d5d9d1;
-  box-shadow: 0 4px 14px rgb(22 34 27 / 12%);
-}
-
-.meta-consent-toggle:hover {
-  background: #f2f1eb;
-}
-
 @media (max-width: 600px) {
   .meta-consent-panel {
     right: 12px;
@@ -123,8 +107,4 @@
     flex: 1 1 auto;
   }
 
-  .meta-consent-toggle {
-    right: 12px;
-    bottom: 12px;
-  }
 }

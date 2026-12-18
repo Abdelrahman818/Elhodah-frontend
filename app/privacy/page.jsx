@@ -1,17 +1,28 @@
-import Link from "next/link";
-import { createPageMetadata } from "@/lib/seo/metadata.mjs";
-import { isIndexableDeployment, siteOrigin } from "@/lib/seo/siteConfig.mjs";
+"use client";
 
-export const metadata = createPageMetadata({
-  title: "سياسة الخصوصية",
-  description:
-    "تعرف على كيفية جمع واستخدام وحماية بياناتك عند التسوق في متجر الهدى.",
-  canonicalPath: "/privacy",
-  siteOrigin,
-  indexable: isIndexableDeployment,
-});
+import { useSyncExternalStore } from "react";
+import Link from "next/link";
+import {
+  getMarketingConsent,
+  revokeMetaPixel,
+  saveMarketingConsent,
+  subscribeToMarketingConsent,
+} from "@/lib/metaPixel.mjs";
+
+const EMPTY_SERVER_CONSENT = () => undefined;
 
 export default function PrivacyPage() {
+  const consent = useSyncExternalStore(
+    subscribeToMarketingConsent,
+    getMarketingConsent,
+    EMPTY_SERVER_CONSENT
+  );
+
+  const withdrawConsent = () => {
+    if (!saveMarketingConsent("denied")) return;
+    revokeMetaPixel();
+  };
+
   return (
     <main className="min-h-screen bg-gray-50">
       <section className="bg-gray-900 py-16 text-center text-white">
@@ -53,11 +64,23 @@ export default function PrivacyPage() {
           <div>
             <h2 className="mb-3 text-2xl font-bold">إدارة موافقتك</h2>
             <p className="leading-relaxed text-gray-600">
-              اضغط زر «إعدادات الخصوصية» الظاهر في الموقع لقبول الخيارات
-              الاختيارية أو اختيار الخدمات الأساسية فقط. يتيح لك هذا الإجراء سحب
-              موافقتك في أي وقت. عند السحب نتوقف عن إرسال أحداث قياس جديدة، مع
-              إمكانية وجود زيارات قبل السحب تم تسجيلها وفق الاختيار السابق.
+              يمكنك قبول أو رفض الخيارات الاختيارية من الرسالة الظاهرة عند
+              زيارتك للموقع. يمكنك سحب الموافقة في أي وقت من هذا القسم. عند
+              السحب نتوقف عن إرسال أحداث قياس جديدة، مع إمكانية وجود زيارات قبل
+              السحب تم تسجيلها وفق الاختيار السابق.
             </p>
+            <button
+              type="button"
+              onClick={withdrawConsent}
+              disabled={consent !== "granted"}
+              className="mt-4 rounded-lg border border-emerald-800 px-5 py-3 font-semibold text-emerald-800 transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {consent === "granted"
+                ? "سحب الموافقة على القياس"
+                : consent === "denied"
+                  ? "تم رفض الخيارات الاختيارية"
+                  : "لم يتم تحديد الاختيار بعد"}
+            </button>
           </div>
 
           <div>
