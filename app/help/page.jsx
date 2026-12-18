@@ -354,6 +354,18 @@ export default function HelpPage() {
                   {" "}لمراجعة سياسة الاستبدال والاسترجاع.
                 </p>
               </details>
+              <details className="rounded-xl bg-slate-50 p-4">
+                <summary className="cursor-pointer font-semibold">كيف أتحكم في إعدادات الخصوصية؟</summary>
+                <p className="mt-3 text-sm leading-7 text-slate-600">
+                  استخدم زر «إعدادات الخصوصية» الظاهر في الموقع لقبول الخيارات
+                  الاختيارية أو اختيار الخدمات الأساسية فقط وسحب الموافقة لاحقاً.
+                  راجع{" "}
+                  <Link href="/privacy" className="font-semibold text-emerald-800 underline">
+                    سياسة الخصوصية
+                  </Link>
+                  {" "}للتفاصيل.
+                </p>
+              </details>
             </div>
           </section>
 

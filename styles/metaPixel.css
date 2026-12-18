@@ -34,6 +34,16 @@
   color: #984b43;
 }
 
+.meta-consent-policy-link {
+  display: inline-block;
+  margin-top: 8px;
+  color: #203d32;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .meta-consent-actions {
   display: flex;
   flex-wrap: wrap;

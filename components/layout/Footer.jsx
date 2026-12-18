@@ -24,6 +24,7 @@ export default function Footer() {
               <li><Link href="/help">مركز المساعدة</Link></li>
               <li><Link href="/track">تتبع الطلب</Link></li>
               <li><Link href="/ourTerms">الشروط والأحكام</Link></li>
+              <li><Link href="/privacy">سياسة الخصوصية</Link></li>
             </ul>
           </nav>
 

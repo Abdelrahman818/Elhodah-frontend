@@ -181,7 +181,10 @@ export default function CartPage() {
               </Link>
 
               <p className="text-center text-xs text-gray-400 mt-4">
-                بمتابعة الطلب فأنت توافق على سياسة الاستبدال والاكسير
+                بمتابعة الطلب فأنت توافق على{" "}
+                <Link href="/ourTerms" className="underline underline-offset-2">
+                  الشروط وسياسة الاستبدال والاسترجاع
+                </Link>
               </p>
             </div>
 

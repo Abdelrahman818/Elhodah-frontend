@@ -16,6 +16,7 @@ import {
   Menu,
   PackageCheck,
   ShoppingBag,
+  ShieldCheck,
   Store,
   UserPlus,
   UserRound,
@@ -32,6 +33,7 @@ const menuLinks = [
   { href: "/contact", label: "تواصل معنا", Icon: Mail },
   { href: "/track", label: "تتبع الطلب", Icon: PackageCheck },
   { href: "/ourTerms", label: "الشروط والأحكام", Icon: FileText },
+  { href: "/privacy", label: "سياسة الخصوصية", Icon: ShieldCheck },
   { href: "/help", label: "المساعدة", Icon: CircleHelp },
 ];
 

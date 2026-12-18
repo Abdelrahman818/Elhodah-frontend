@@ -153,25 +153,32 @@ export default function MetaPixel() {
           aria-labelledby="meta-consent-title"
         >
           <div className="meta-consent-copy">
-            <h2 id="meta-consent-title">خيارات الخصوصية والتسويق</h2>
+            <h2 id="meta-consent-title">تفضيلات تجربة الاستخدام</h2>
             <p>
-              نستخدم Meta Pixel لقياس فعالية الحملات الإعلانية. لن يتم تفعيله
-              إلا بموافقتك، ويمكنك تغيير اختيارك لاحقاً.
+              نستخدم بعض البيانات لتحسين تجربتك وقياس أداء الموقع والعروض.
+              يمكنك قبول الخيارات الاختيارية، أو الاستمرار بالخدمات الأساسية فقط،
+              وتغيير اختيارك في أي وقت.
             </p>
+            <a
+              className="meta-consent-policy-link"
+              href="/privacy"
+            >
+              الاطلاع على سياسة الخصوصية
+            </a>
             {storageError && <p role="alert">{storageError}</p>}
           </div>
           <div className="meta-consent-actions">
             <button type="button" className="meta-consent-accept" onClick={acceptMarketing}>
-              موافقة على ملفات التسويق
+              قبول الكل
             </button>
             <button type="button" className="meta-consent-reject" onClick={rejectMarketing}>
-              {consent === "granted" ? "سحب الموافقة" : "رفض"}
+              {consent === "granted" ? "سحب الموافقة" : "الضرورية فقط"}
             </button>
             {consent !== null && (
               <button
                 type="button"
                 className="meta-consent-close"
-                aria-label="إغلاق تفضيلات الخصوصية"
+                aria-label="إغلاق إعدادات الخصوصية"
                 onClick={() => setPreferencesOpen(false)}
               >
                 ×
@@ -185,7 +192,7 @@ export default function MetaPixel() {
           className="meta-consent-toggle"
           onClick={() => setPreferencesOpen(true)}
         >
-          تفضيلات الخصوصية
+          إعدادات الخصوصية
         </button>
       )}
     </>
